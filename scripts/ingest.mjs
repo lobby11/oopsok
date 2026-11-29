@@ -304,6 +304,7 @@ export async function runIngestion() {
     delete j._jdText;
     delete j.detailsHtml;
     delete j.descriptionSummary;
+    delete j.secondaryCategories;
 
     // Decode any stray HTML entities in title/company
     j.title = j.title.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
