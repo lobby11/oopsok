@@ -38,52 +38,28 @@ export async function fetchActiveJobsFromSupabase() {
   const key = publishableKey || secretKey;
   if (!url || !key) return null;
 
-  const pageSize = 1000;
-  const endpoint = `${url}/rest/v1/jobs?select=payload&order=rank_tier.asc,posted_at.desc`;
-  const firstRes = await fetch(endpoint, {
-    headers: buildHeaders(key, {
-      Range: `0-${pageSize - 1}`,
-      Prefer: 'count=exact'
-    }),
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!firstRes.ok) {
-    throw new Error(`Supabase read jobs failed: HTTP ${firstRes.status}`);
-  }
-  const firstBatch = await firstRes.json();
-  if (!Array.isArray(firstBatch) || firstBatch.length === 0) return [];
-
   const allRows = [];
-  for (const row of firstBatch) {
-    if (row && row.payload) allRows.push(row.payload);
-  }
+  const pageSize = 1000;
+  let offset = 0;
 
-  const contentRange = firstRes.headers.get('content-range') || '';
-  const totalMatch = contentRange.match(/\/(\d+)$/);
-  const totalCount = totalMatch ? parseInt(totalMatch[1], 10) : firstBatch.length;
-
-  if (firstBatch.length === pageSize && totalCount > pageSize) {
-    const pageOffsets = [];
-    for (let off = pageSize; off < totalCount; off += pageSize) {
-      pageOffsets.push(off);
+  while (true) {
+    const endpoint = `${url}/rest/v1/jobs?select=payload&order=rank_tier.asc,posted_at.desc`;
+    const res = await fetch(endpoint, {
+      headers: buildHeaders(key, {
+        Range: `${offset}-${offset + pageSize - 1}`
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase read jobs failed: HTTP ${res.status}`);
     }
-    const extraBatches = await Promise.all(
-      pageOffsets.map(async (off) => {
-        const res = await fetch(endpoint, {
-          headers: buildHeaders(key, { Range: `${off}-${off + pageSize - 1}` }),
-          signal: AbortSignal.timeout(10000)
-        });
-        if (!res.ok) return [];
-        return await res.json();
-      })
-    );
-    for (const batch of extraBatches) {
-      if (Array.isArray(batch)) {
-        for (const row of batch) {
-          if (row && row.payload) allRows.push(row.payload);
-        }
-      }
+    const batch = await res.json();
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    for (const row of batch) {
+      if (row && row.payload) allRows.push(row.payload);
     }
+    if (batch.length < pageSize) break;
+    offset += pageSize;
   }
 
   return allRows;

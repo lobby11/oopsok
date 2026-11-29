@@ -303,11 +303,13 @@ export async function runIngestion() {
     j.company = j.company.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     if (!j.company || /^(company:?|undisclosed|unknown)$/i.test(j.company)) continue;
 
-    // Extract explicit salary from JD text if structured field was empty (never guess)
+    // Extract explicit salary or unpaid status from JD text if structured field was empty (never guess)
     if ((!j.salary || !j.salary.label) && jdText) {
-      const jdSal = jdText.match(/(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?(?:\s*(?:-|to)\s*(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?)?|\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?\s*(?:-|to|—)\s*\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?/i);
+      const jdSal = jdText.match(/(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?)?|\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?\s*(?:-|to|—)\s*\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?/i);
       if (jdSal) {
         j.salary = { label: jdSal[0].trim(), minInr: null, maxInr: null };
+      } else if (/\b(unpaid\s+(?:internship|role|position)|no\s+stipend|without\s+stipend)\b/i.test(jdText)) {
+        j.salary = { label: 'Unpaid', minInr: 0, maxInr: 0 };
       }
     }
 

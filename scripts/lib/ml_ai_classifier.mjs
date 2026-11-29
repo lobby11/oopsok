@@ -30,9 +30,9 @@ const TIER2_PATTERNS = [
   { role: 'qa_ml', label: 'ML QA / Evaluation', regex: /\b(qa engineer|test engineer|evaluator)\b/i, minHits: 1 }
 ];
 
-const TIER3_EXCLUDE_REGEX = /\b(data analyst|bi analyst|bi developer|reporting analyst|business analyst|business operations analyst|database administrator|dba)\b/i;
+const TIER3_EXCLUDE_REGEX = /\b(data analyst|bi analyst|bi developer|business intelligence|reporting analyst|business analyst|business operations analyst|database administrator|dba)\b/i;
 
-const NON_TECH_DROP_REGEX = /\b(campaign|paid media|marketing|communication|corporate affairs|government affairs|tax|accounting|royalty|entrepreneur in residence|arena operations|community & events|filmmaking|language training|cyber security trainer|outreach internship|solutions consultant|recruiter|sales)\b/i;
+const NON_TECH_DROP_REGEX = /\b(campaign|paid media|marketing|communication|corporate affairs|government affairs|tax|accounting|royalty|entrepreneur in residence|arena operations|community & events|filmmaking|language training|cyber security trainer|outreach internship|solutions consultant|recruiter|sales|solar|clean transportation|impact assessment|sustainability|water for good|supply chain|procurement|human resources|hr intern)\b/i;
 
 const BUZZWORD_STRIP_REGEX = /\b(ai-powered company|ai-native culture|leveraging ai tools like chatgpt|using chatgpt|using copilot|assist with writing|ai tools for productivity)\b/gi;
 
@@ -139,13 +139,14 @@ export function classifyMlAiJob(rawTitle, jdText = '', existingCategory = '') {
     }
   }
 
-  // 2. Tier 3: Explicitly excluded (Data Analyst, BI, Reporting, BA, DBA) unless JD has >= 1 ML/AI keyword
+  // 2. Tier 3: Explicitly excluded (Data Analyst, BI, Reporting, BA, DBA) unless title itself has AI/ML
   if (TIER3_EXCLUDE_REGEX.test(title)) {
-    if (matchedSignals.length >= 1) {
+    const hasExplicitTitleAi = /\b(ai|ml|machine learning|llm|deep learning)\b/i.test(title);
+    if (hasExplicitTitleAi && matchedSignals.length >= 2) {
       return {
         category: 'ML_AI',
         isPrimaryMl: true,
-        mlTier: 'Tier 3 (JD Confirmed)',
+        mlTier: 'Tier 3 (Title + JD Confirmed)',
         canonicalRole: 'ml_analyst',
         subCategory: 'ML / Data Scientist',
         roleLevel,
@@ -154,7 +155,7 @@ export function classifyMlAiJob(rawTitle, jdText = '', existingCategory = '') {
         roleConfidence: 'medium'
       };
     }
-    return { drop: existingCategory === 'DATA' }; // Drop if it only existed as a plain analyst in DATA
+    return { drop: existingCategory === 'DATA' };
   }
 
   // 3. Tier 2: Borderline titles -> ML/AI if JD (or title stack) confirms
@@ -179,8 +180,9 @@ export function classifyMlAiJob(rawTitle, jdText = '', existingCategory = '') {
     }
   }
 
-  // 4. Other non-data titles: require >= 2 ML/AI keyword hits in JD body
-  if (jdText && matchedSignals.length >= 2) {
+  // 4. Other tech/product titles: require >= 2 ML/AI keyword hits in JD body AND must be an engineering/product role
+  const isTechOrProductTitle = /\b(engineer|developer|programmer|architect|scientist|product manager|researcher|devops|sre|platform|backend|frontend|full\s*stack)\b/i.test(title);
+  if (jdText && isTechOrProductTitle && matchedSignals.length >= 2) {
     return {
       category: 'ML_AI',
       isPrimaryMl: false,

@@ -123,7 +123,7 @@ export async function scrapeLinkedIn() {
         let cat = null;
         let sub = null;
         if (designCls) { cat = designCls.category; sub = designCls.subCategory; }
-        else if (mlCls && !mlCls.drop && (mlCls.isPrimaryMl || mlCls.role === 'data_scientist' || isIntern)) { cat = 'ML_AI'; sub = mlCls.subCategory; }
+        else if (mlCls && !mlCls.drop && (mlCls.isPrimaryMl || mlCls.role === 'data_scientist')) { cat = 'ML_AI'; sub = mlCls.subCategory; }
         else if (prodCls && !prodCls.drop) { cat = prodCls.category; sub = prodCls.subCategory; }
         else if (engCls && !engCls.drop) { cat = engCls.category; sub = engCls.subCategory; }
         else if (/\b(machine learning|artificial intelligence|deep learning|genai|llm|nlp|computer vision|data scien)/i.test(title)) {
@@ -166,5 +166,38 @@ export async function scrapeLinkedIn() {
     }
   }
 
+  await enrichLinkedInDetails(jobs);
   return jobs;
+}
+
+async function enrichLinkedInDetails(jobs) {
+  const BATCH_SIZE = 4;
+  for (let i = 0; i < Math.min(jobs.length, 40); i += BATCH_SIZE) {
+    const batch = jobs.slice(i, i + BATCH_SIZE);
+    await Promise.allSettled(
+      batch.map(async (job) => {
+        const idMatch = job.applyUrl.match(/-(\d+)(?:\/|$)/);
+        if (!idMatch) return;
+        try {
+          const res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+            signal: AbortSignal.timeout(5000)
+          });
+          if (!res.ok) return;
+          const html = await res.text();
+          const salMatch = html.match(/class="[^"]*(?:compensation__salary|salary)[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
+          if (salMatch) {
+            const salText = decodeHtmlEntities(salMatch[1].replace(/<[^>]+>/g, ''));
+            if (salText && /[\d₹$]/.test(salText)) {
+              job.salary = { label: salText, minInr: null, maxInr: null };
+            }
+          }
+          const descMatch = html.match(/class="[^"]*show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+          if (descMatch) {
+            job._jdText = decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, ' '));
+          }
+        } catch (e) {}
+      })
+    );
+  }
 }
