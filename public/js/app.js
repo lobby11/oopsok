@@ -469,11 +469,6 @@
       if (wantsFulltime && job.jobType !== 'FULL_TIME') return false;
       if (filters.has('deadline') && !job.deadline) return false;
       if (filters.has('has-salary') && !(job.salary && job.salary.label)) return false;
-      if (filters.has('last-1h')) {
-        const ts = new Date(job.postedAt || job.firstSeenAt || 0).getTime();
-        const within1h = job.isNewThisHour || (!isNaN(ts) && (Date.now() - ts) <= 60 * 60 * 1000);
-        if (!within1h) return false;
-      }
       if (filters.has('saved') && !state.savedIds.has(job.id)) return false;
       if (filters.has('applied')) {
         if (!state.appliedIds.has(job.id)) return false;

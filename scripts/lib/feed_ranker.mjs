@@ -117,9 +117,13 @@ function isIndianOpportunity(job) {
 function isRemoteIndiaEligible(job) {
   if (job.workplaceType !== 'REMOTE') return false;
   const loc = (job.location || '').toLowerCase();
-  // Exclude remote roles explicitly restricted to US/UK/EU/North America only
-  if (/\b(us only|usa only|u\.s\. only|north america|eu only|uk only|canada only|latam only|emea only)\b/i.test(loc)) {
-    return false;
+  // Explicitly India or worldwide/global/APAC remote -> eligible for Indians (including US-based global remote)
+  if (INDIA_LOC_REGEX.test(loc) || /\b(worldwide|global|anywhere|apac|asia|remote)\b/i.test(loc) && !FOREIGN_CITY_REGEX.test(loc)) {
+    return true;
+  }
+  // If location explicitly names a foreign country/city without mentioning India/Worldwide/Global -> not India-eligible
+  if (FOREIGN_CITY_REGEX.test(loc) || /\b(us only|usa only|u\.s\. only|north america|eu only|uk only|canada only|latam only|emea only)\b/i.test(loc)) {
+    return /\b(india|worldwide|global|anywhere)\b/i.test(loc);
   }
   return true;
 }

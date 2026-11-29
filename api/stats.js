@@ -14,11 +14,17 @@ export default async function handler(req, res) {
     return !isNaN(ts) && ts > sevenDaysAgo;
   }).length;
 
+  const latestPostedMs = jobs.reduce((max, j) => {
+    const ms = new Date(j.postedAt || j.firstSeenAt || 0).getTime();
+    return !isNaN(ms) && ms > max ? ms : max;
+  }, 0);
+
   res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
   res.status(200).json({
     origin: snap.origin,
     total: jobs.length,
     weekly,
+    latestPostedAt: latestPostedMs ? new Date(latestPostedMs).toISOString() : null,
     engineering: jobs.filter(j => j.category === 'ENGINEERING').length,
     product: jobs.filter(j => j.category === 'PRODUCT').length,
     ml_ai: jobs.filter(j => j.category === 'ML_AI').length,
