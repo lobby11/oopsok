@@ -188,7 +188,14 @@ export async function runIngestion() {
     { id: 'naukri-gateway', name: 'Naukri Desktop', fn: scrapeNaukri }
   ];
 
-  const results = await Promise.allSettled(scrapers.map(s => s.fn()));
+  // Run scrapers in controlled batches of 4 so network sockets don't saturate and time out YC/Google/Amazon/LinkedIn
+  const results = [];
+  const CONCURRENCY = 4;
+  for (let i = 0; i < scrapers.length; i += CONCURRENCY) {
+    const batch = scrapers.slice(i, i + CONCURRENCY);
+    const batchRes = await Promise.allSettled(batch.map(s => s.fn()));
+    results.push(...batchRes);
+  }
 
   const scrapedJobs = [];
   const sourcesHealth = [];

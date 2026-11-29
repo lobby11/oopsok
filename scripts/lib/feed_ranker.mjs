@@ -165,8 +165,8 @@ export function isTopCompanyCareerLastHour(job, nowMs = Date.now()) {
 export function computeRankTier(job, nowMs = Date.now()) {
   if (isTopCompanyCareerLastHour(job, nowMs)) return 0;
   if (job.platform === 'Internshala') return 6;
-  if (['Unstop', 'Naukri'].includes(job.platform)) return 5;
-  if (isIndianOpportunity(job)) return 1;
+  if (job.platform === 'Naukri') return 5;
+  if (isIndianOpportunity(job) || job.platform === 'Unstop') return 1;
   if (isRemoteIndiaEligible(job)) return 2;
   if (isEarlyCareer(job)) return 3;
   return 4;

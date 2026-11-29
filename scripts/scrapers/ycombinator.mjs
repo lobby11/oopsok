@@ -54,7 +54,7 @@ export async function scrapeYCombinator() {
     try {
       const res = await fetch(`https://www.ycombinator.com${path}`, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-        signal: AbortSignal.timeout(12000)
+        signal: AbortSignal.timeout(20000)
       });
       if (!res.ok) continue;
       const html = await res.text();

@@ -109,12 +109,43 @@ export async function upsertJobsToSupabase(jobs) {
     }
   }
 
-  // Prune expired rows
+  // Prune expired rows AND stale rows no longer in active snapshot
   await fetch(`${url}/rest/v1/jobs?or=(expires_at.lt.${encodeURIComponent(nowIso)},deadline.lt.${encodeURIComponent(nowIso)})`, {
     method: 'DELETE',
     headers: buildHeaders(secretKey, { Prefer: 'return=minimal' }),
     signal: AbortSignal.timeout(15000)
   }).catch(() => {});
+
+  try {
+    const activeIds = new Set(jobs.map(j => j.id));
+    const existingIds = [];
+    let off = 0;
+    while (true) {
+      const idRes = await fetch(`${url}/rest/v1/jobs?select=id`, {
+        headers: buildHeaders(secretKey, { Range: `${off}-${off + 999}` }),
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!idRes.ok) break;
+      const batch = await idRes.json();
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      for (const r of batch) existingIds.push(r.id);
+      if (batch.length < 1000) break;
+      off += 1000;
+    }
+
+    const staleIds = existingIds.filter(id => !activeIds.has(id));
+    for (let i = 0; i < staleIds.length; i += 100) {
+      const slice = staleIds.slice(i, i + 100).map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+      await fetch(`${url}/rest/v1/jobs?id=in.(${encodeURIComponent(slice)})`, {
+        method: 'DELETE',
+        headers: buildHeaders(secretKey, { Prefer: 'return=minimal' }),
+        signal: AbortSignal.timeout(15000)
+      }).catch(() => {});
+    }
+    if (staleIds.length > 0) {
+      console.log(`🧹 [Supabase] Pruned ${staleIds.length} stale/irrelevant rows.`);
+    }
+  } catch (e) {}
 }
 
 export async function loadSourceWindowsFromSupabase() {
