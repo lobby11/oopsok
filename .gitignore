@@ -1,0 +1,25 @@
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencies & system files
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# Hide all internal/planning Markdown docs except README.md
+*.md
+!README.md
+
+# Local scratch, test scripts, reference repos & internal state (not for GitHub prod)
+test_*.json
+test_*.xml
+scripts/test_*.mjs
+where-to-apply-repo/
+src/
+public/data/seen_index.json
+public/data/jobs.backup.json
+public/data/source_windows.json

@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OOPSOK — Live Tech, AI, Product & Internship Opportunities</title>
+  <meta name="description" content="Direct software engineering, ML/AI, product management, UI/UX design, and internship openings from the most used company career pages and hiring portals.">
+  <meta property="og:title" content="OOPSOK — Live Tech, AI, Product & Internship Opportunities">
+  <meta property="og:description" content="Direct software engineering, ML/AI, product management, UI/UX design, and internship openings from the most used career pages and portals.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23101014'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' fill='%23ffffff' font-family='monospace' font-weight='900' font-size='22'%3EOO%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/roon.css?v=20261128_oopsok">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Space+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+  /* ==========================================================================
+     BRABBLE.AI MINIMAL CARD DESIGN (EXACT IMAGE 1 REPRODUCTION)
+     ========================================================================== */
+  .job-card.brabble-card {
+    background: #1B1915 !important;
+    border: 1px solid #2E2B24 !important;
+    box-shadow: 0 2px 0 0 #0B0A08 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    overflow: hidden !important;
+    position: relative !important;
+    transition: border-color 120ms ease, box-shadow 120ms ease !important;
+  }
+  .job-card.brabble-card:hover {
+    box-shadow: 0 4px 0 0 #0B0A08 !important;
+    border-color: #4A4439 !important;
+  }
+
+  .brabble-card-top {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.5rem !important;
+    padding: 0.9rem 1.15rem 0.45rem 1.15rem !important;
+  }
+  .card-top-actions {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    flex-shrink: 0 !important;
+  }
+  .btn-card-mini {
+    background: #1B1915 !important;
+    border: 1px solid #2E2B24 !important;
+    color: #A8A296 !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.62rem !important;
+    font-weight: 800 !important;
+    padding: 0.2rem 0.45rem !important;
+    min-height: 28px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 2px !important;
+    cursor: pointer !important;
+    transition: all 120ms ease !important;
+  }
+  .btn-card-mini:hover {
+    border-color: #4A4439 !important;
+    color: #F4F1EA !important;
+  }
+  .btn-card-mini.is-saved,
+  .btn-card-mini.is-applied {
+    background: #11291D !important;
+    border-color: #3DD68C !important;
+    color: #3DD68C !important;
+  }
+  .card-progress-bar {
+    height: 3px !important;
+    margin: 0 1.15rem !important;
+    background: #2E2B24 !important;
+    border-radius: 1px !important;
+    overflow: hidden !important;
+  }
+  .card-progress-fill {
+    height: 100% !important;
+    width: 14% !important;
+    background: #E84C3D !important;
+  }
+  .card-progress-fill.last-call {
+    width: 75% !important;
+    background: #E84C3D !important;
+  }
+  .card-progress-fill.closing-soon {
+    width: 14% !important;
+    background: #E84C3D !important;
+  }
+  .search-count-label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    color: #F4F1EA !important;
+    background: #1B1915 !important;
+    border: 1.5px solid #2E2B24 !important;
+    box-shadow: 2px 2px 0 0 #0B0A08 !important;
+    border-radius: 2px !important;
+    padding: 0.35rem 0.75rem !important;
+    letter-spacing: 0.05em !important;
+    white-space: nowrap !important;
+  }
+  .search-count-label::before {
+    content: "" !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 1px !important;
+    background: #E84C3D !important;
+    flex-shrink: 0 !important;
+  }
+
+  .card-status-tag {
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.7rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: #E84C3D !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  .card-status-tag.last-call,
+  .card-status-tag.closing-soon,
+  .card-status-tag.verified {
+    color: #E84C3D !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .card-deadline-tag {
+    font-family: monospace !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    color: #8E8B92 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+  }
+
+  .card-progress-bar {
+    width: 100% !important;
+    height: 2px !important;
+    background: #25242C !important;
+    position: relative !important;
+  }
+  .card-progress-fill {
+    height: 100% !important;
+    width: 25% !important;
+  }
+  .card-progress-fill.last-call {
+    background: #EF4444 !important;
+  }
+  .card-progress-fill.closing-soon {
+    background: #F59E0B !important;
+  }
+  .card-progress-fill.verified {
+    background: #10B981 !important;
+  }
+
+  .brabble-card-content {
+    padding: 1rem 1.15rem 1.25rem 1.15rem !important;
+    flex: 1 !important;
+  }
+
+  .card-job-title {
+    font-family: 'Space Grotesk', -apple-system, sans-serif !important;
+    font-size: 1.18rem !important;
+    font-weight: 800 !important;
+    color: #FFFFFF !important;
+    line-height: 1.25 !important;
+    margin-bottom: 0.5rem !important;
+    cursor: pointer !important;
+    transition: color 120ms ease !important;
+  }
+  .card-job-title:hover {
+    color: #FFA39E !important;
+    text-decoration: underline !important;
+  }
+
+  .card-job-subtitle {
+    font-size: 0.82rem !important;
+    color: #A09DA6 !important;
+    line-height: 1.5 !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+  }
+  .card-job-subtitle .sep {
+    color: #55525E !important;
+  }
+  .card-job-subtitle .highlight-exp {
+    color: #52C41A !important;
+    font-weight: 700 !important;
+  }
+  .card-job-subtitle .highlight-ctc {
+    color: #FFA39E !important;
+    font-weight: 700 !important;
+  }
+
+  .brabble-card-split-actions {
+    display: flex !important;
+    border-top: 1px solid #2E2B24 !important;
+    background: #161411 !important;
+  }
+
+  .btn-card-apply-direct {
+    flex: 1 !important;
+    background: #161411 !important;
+    border: none !important;
+    border-right: 1px solid #2E2B24 !important;
+    color: #F4F1EA !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.76rem !important;
+    font-weight: 800 !important;
+    padding: 0.85rem 0.5rem !important;
+    text-decoration: none !important;
+    cursor: pointer !important;
+    text-align: center !important;
+    transition: background 120ms ease, color 120ms ease !important;
+    letter-spacing: 0.06em !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 44px !important;
+  }
+  .btn-card-apply-direct:hover {
+    background: #24211B !important;
+    color: #E5BA54 !important;
+  }
+
+  .btn-card-open {
+    flex: 1 !important;
+    background: #24211B !important;
+    border: none !important;
+    color: #F4F1EA !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.78rem !important;
+    font-weight: 800 !important;
+    padding: 0.85rem 0.75rem !important;
+    cursor: pointer !important;
+    text-align: center !important;
+    transition: background 120ms ease, color 120ms ease !important;
+    letter-spacing: 0.06em !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 44px !important;
+  }
+  .btn-card-open:hover {
+    background: #E84C3D !important;
+    color: #FFFFFF !important;
+  }
+
+  /* ==========================================================================
+     FULLPAGE OPPORTUNITY VIEW (EXACT BRABBLE IMAGE 2 REPRODUCTION)
+     ========================================================================== */
+  .fullpage-opportunity-container {
+    min-height: 100vh;
+    background: #12110E !important;
+    color: #F4F1EA !important;
+    position: relative;
+    z-index: 50;
+  }
+
+  .fullpage-top-nav {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 100 !important;
+    background: #171511 !important;
+    border-bottom: 1px solid #2E2B24 !important;
+    width: 100% !important;
+  }
+
+  .fullpage-nav-inner {
+    max-width: 1220px !important;
+    margin: 0 auto !important;
+    padding: 0.55rem 0.875rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.5rem !important;
+  }
+
+  .fullpage-nav-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  .fullpage-top-nav .brand-badge {
+    font-size: 1rem !important;
+    padding: 0.16rem 0.5rem !important;
+  }
+
+  .fullpage-nav-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  .btn-fullpage-back {
+    background: #1B1915 !important;
+    border: 1px solid #2E2B24 !important;
+    color: #F4F1EA !important;
+    width: 36px !important;
+    height: 36px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 1.25rem !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    border-radius: 4px !important;
+    transition: all 120ms ease !important;
+    line-height: 1 !important;
+    flex-shrink: 0 !important;
+  }
+  .btn-fullpage-close {
+    font-size: 0.95rem !important;
+  }
+  .btn-fullpage-back:hover {
+    background: #26231D !important;
+    border-color: #4A4439 !important;
+    color: #E5BA54 !important;
+  }
+
+  .btn-fullpage-text-link {
+    background: transparent !important;
+    border: none !important;
+    color: #A8A296 !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.05em !important;
+    cursor: pointer !important;
+    min-height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 0.35rem 0.4rem !important;
+    white-space: nowrap !important;
+    transition: color 120ms ease !important;
+  }
+  .btn-fullpage-text-link:hover {
+    color: #F4F1EA !important;
+  }
+
+  .fullpage-main-wrap {
+    max-width: 1220px !important;
+    margin: 0 auto !important;
+    padding: 1.5rem 0.875rem 3.5rem 0.875rem !important;
+  }
+
+  .fullpage-header-row {
+    margin-bottom: 1.5rem !important;
+  }
+
+  .fullpage-badges-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    margin-bottom: 0.85rem !important;
+  }
+
+  .fp-meta-pill {
+    background: #1B1915 !important;
+    border: 1px solid #2E2B24 !important;
+    color: #A8A296 !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    padding: 0.25rem 0.65rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.1em !important;
+    border-radius: 2px !important;
+  }
+
+  .fullpage-main-title {
+    font-family: 'Space Grotesk', -apple-system, sans-serif !important;
+    font-size: 1.6rem !important;
+    font-weight: 900 !important;
+    line-height: 1.2 !important;
+    color: #F4F1EA !important;
+    letter-spacing: -0.025em !important;
+    margin: 0 0 0.5rem 0 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .fullpage-company-subtitle {
+    font-size: 1.05rem !important;
+    font-weight: 700 !important;
+    color: #D8D3C8 !important;
+    line-height: 1.35 !important;
+  }
+
+  .fullpage-columns-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1.75rem !important;
+    align-items: start !important;
+  }
+
+  .fullpage-col-left,
+  .fullpage-col-right {
+    min-width: 0 !important;
+  }
+
+  /* Left Column Facts (Mobile-first with clean row dividers) */
+  .fp-facts-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    border-top: 1px solid #2E2B24 !important;
+    border-bottom: 1px solid #2E2B24 !important;
+    padding: 0 !important;
+    margin-bottom: 1.5rem !important;
+  }
+
+  .fp-fact-cell {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.3rem !important;
+    padding: 0.9rem 0 !important;
+    border-bottom: 1px solid #2E2B24 !important;
+  }
+  .fp-fact-cell:last-child {
+    border-bottom: none !important;
+  }
+
+  .fp-fact-label {
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.64rem !important;
+    font-weight: 800 !important;
+    color: #A8A296 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+  }
+
+  .fp-fact-val {
+    font-size: 1rem !important;
+    font-weight: 700 !important;
+    color: #F4F1EA !important;
+    line-height: 1.35 !important;
+  }
+  .fp-fact-val.highlight-red {
+    color: #E84C3D !important;
+  }
+  .fp-fact-val.highlight-green {
+    color: #3DD68C !important;
+  }
+
+  /* Big Coral CTA Button (Mobile-first) */
+  .fp-coral-cta-btn {
+    background: #E84C3D !important;
+    color: #12110E !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 56px !important;
+    padding: 1rem 1.15rem !important;
+    border: 2px solid #0B0A08 !important;
+    box-shadow: 4px 4px 0 0 #0B0A08 !important;
+    text-decoration: none !important;
+    cursor: pointer !important;
+    transition: background 120ms ease, box-shadow 120ms ease !important;
+    margin-bottom: 1rem !important;
+  }
+  .fp-coral-cta-btn:hover {
+    background: #F05849 !important;
+    box-shadow: 5px 5px 0 0 #0B0A08 !important;
+  }
+
+  .fp-cta-text-wrap {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.15rem !important;
+  }
+
+  .fp-cta-micro {
+    font-family: monospace !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.12em !important;
+    color: #101014 !important;
+    opacity: 0.85 !important;
+  }
+
+  .fp-cta-title {
+    font-family: 'Space Grotesk', -apple-system, sans-serif !important;
+    font-size: 1.2rem !important;
+    font-weight: 900 !important;
+    color: #101014 !important;
+    letter-spacing: -0.01em !important;
+  }
+
+  .fp-cta-arrow-box {
+    background: #101014 !important;
+    color: #FFFFFF !important;
+    width: 44px !important;
+    height: 44px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 1.4rem !important;
+    border-radius: 2px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .fp-actions-row {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.65rem !important;
+    margin-bottom: 1.5rem !important;
+  }
+  .fp-actions-row .brutal-btn {
+    min-height: 44px !important;
+  }
+
+  .fp-promo-card {
+    background: #1B1915 !important;
+    border: 1px dashed #2E2B24 !important;
+    border-radius: 4px !important;
+    padding: 1.25rem 1.4rem !important;
+  }
+
+  .fp-promo-badge {
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.65rem !important;
+    font-weight: 800 !important;
+    color: #E5BA54 !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+  }
+
+  /* Fullpage Posted Timestamp Line */
+  .fullpage-verified-line {
+    font-size: 0.78rem !important;
+    font-weight: 500 !important;
+    color: #A8A296 !important;
+    line-height: 1.4 !important;
+    margin-top: 0.3rem !important;
+  }
+
+  /* Right Column Share Studio (Mobile-first) */
+  .fp-share-studio-box {
+    background: #1B1915 !important;
+    border: 1px solid #2E2B24 !important;
+    padding: 1.15rem !important;
+    border-radius: 4px !important;
+    box-shadow: 4px 4px 0 0 #0B0A08 !important;
+  }
+
+  .fp-share-tag {
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    color: #E84C3D !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase !important;
+    margin-bottom: 0.35rem !important;
+  }
+
+  .fp-share-title {
+    font-family: 'Space Grotesk', -apple-system, sans-serif !important;
+    font-size: 1.3rem !important;
+    font-weight: 800 !important;
+    color: #F4F1EA !important;
+    margin: 0 0 0.35rem 0 !important;
+  }
+
+  .fp-share-sub {
+    font-size: 0.85rem !important;
+    color: #A8A296 !important;
+    line-height: 1.45 !important;
+    margin: 0 0 1.25rem 0 !important;
+  }
+
+  .fp-ratio-tabs {
+    display: flex !important;
+    gap: 0.4rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .fp-ratio-tab {
+    flex: 1 !important;
+    min-height: 44px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-family: var(--font-mono), monospace !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    padding: 0.45rem 0.5rem !important;
+    background: #171511 !important;
+    color: #A8A296 !important;
+    border: 1px solid #2E2B24 !important;
+    cursor: pointer !important;
+    text-align: center !important;
+    transition: all 120ms ease !important;
+    border-radius: 2px !important;
+  }
+  .fp-ratio-tab.active {
+    background: #E5BA54 !important;
+    color: #12110E !important;
+    border-color: #E5BA54 !important;
+  }
+
+  .fp-card-preview-wrap {
+    display: flex !important;
+    justify-content: center !important;
+    margin-bottom: 1.25rem !important;
+  }
+  .fp-card-preview-wrap .brabble-card-preview {
+    max-width: 100% !important;
+  }
+
+  .fp-share-btn-row {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.65rem !important;
+  }
+  .fp-share-btn-row .brutal-btn {
+    min-height: 44px !important;
+  }
+
+  @media (min-width: 768px) {
+    .fullpage-nav-inner {
+      padding: 0.75rem 1.5rem !important;
+    }
+    .fullpage-nav-left {
+      gap: 0.85rem !important;
+    }
+    .fullpage-top-nav .brand-badge {
+      font-size: 1.25rem !important;
+      padding: 0.2rem 0.65rem !important;
+    }
+    .fullpage-nav-right {
+      gap: 0.75rem !important;
+    }
+    .btn-fullpage-back {
+      width: 38px !important;
+      height: 38px !important;
+      font-size: 1.5rem !important;
+    }
+    .btn-fullpage-close {
+      font-size: 1.15rem !important;
+    }
+    .btn-fullpage-text-link {
+      min-height: 38px !important;
+      font-size: 0.8rem !important;
+      letter-spacing: 0.08em !important;
+      padding: 0.4rem 0.6rem !important;
+    }
+    .fullpage-main-wrap {
+      padding: 2rem 1.5rem 4rem 1.5rem !important;
+    }
+    .fullpage-header-row {
+      margin-bottom: 2rem !important;
+    }
+    .fullpage-main-title {
+      font-size: 2.15rem !important;
+      line-height: 1.16 !important;
+    }
+    .fullpage-company-subtitle {
+      font-size: 1.2rem !important;
+    }
+    .fp-facts-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 1.35rem 1.25rem !important;
+      padding: 1.5rem 0 !important;
+      margin-bottom: 1.75rem !important;
+    }
+    .fp-fact-cell {
+      padding: 0 !important;
+      border-bottom: none !important;
+    }
+    .fp-fact-val {
+      font-size: 1.05rem !important;
+    }
+    .fp-actions-row,
+    .fp-share-btn-row {
+      flex-direction: row !important;
+      gap: 0.75rem !important;
+    }
+    .fp-share-studio-box {
+      padding: 1.5rem !important;
+    }
+    .fp-share-title {
+      font-size: 1.5rem !important;
+    }
+    .fp-ratio-tab {
+      min-height: 38px !important;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .fullpage-main-wrap {
+      padding: 2.5rem 1.5rem 5rem 1.5rem !important;
+    }
+    .fullpage-main-title {
+      font-size: 2.6rem !important;
+      line-height: 1.15 !important;
+    }
+    .fullpage-company-subtitle {
+      font-size: 1.3rem !important;
+    }
+    .fullpage-columns-grid {
+      grid-template-columns: 1.18fr 0.82fr !important;
+      gap: 2.5rem !important;
+    }
+    .fp-facts-grid {
+      padding: 1.75rem 0 !important;
+      margin-bottom: 2rem !important;
+    }
+    .fp-coral-cta-btn {
+      padding: 1.25rem 1.75rem !important;
+    }
+    .fp-cta-title {
+      font-size: 1.45rem !important;
+    }
+    .fp-actions-row {
+      margin-bottom: 1.75rem !important;
+    }
+    .fp-share-studio-box {
+      padding: 1.75rem !important;
+    }
+  }
+  </style>
+</head>
+<body>
+
+  <!-- Terminal Boot Sequence -->
+  <div id="oopsok-boot">
+    <div class="boot-terminal">
+      <div class="terminal-header">
+        <div class="terminal-dots">
+          <div class="terminal-dot" style="background:#EF4444;"></div>
+          <div class="terminal-dot" style="background:#F59E0B;"></div>
+          <div class="terminal-dot" style="background:#10B981;"></div>
+        </div>
+        <span>oopsok-discovery-engine // tty1</span>
+      </div>
+      <div id="boot-log"></div>
+      <div class="boot-progress-wrap">
+        <div id="boot-progress" class="boot-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Top Header -->
+  <header class="top-header">
+    <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+      <a href="/" class="header-brand">
+        <span class="brand-badge">OOPSOK</span>
+      </a>
+      <div class="live-pill">
+        <span class="pulse-dot"></span>
+        <span id="header-live-count">SYNCING LIVE FEED...</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <a href="#manifesto" class="brutal-btn" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
+        How it Works
+      </a>
+    </div>
+  </header>
+
+  <!-- Category Strip -->
+  <nav class="category-strip" aria-label="Role Categories">
+    <button type="button" class="category-tab active" data-category="ALL">All Roles</button>
+    <button type="button" class="category-tab" data-category="ENGINEERING">Software Engineering</button>
+    <button type="button" class="category-tab" data-category="PRODUCT">Product Management</button>
+    <button type="button" class="category-tab" data-category="ML_AI">ML & AI</button>
+    <button type="button" class="category-tab" data-category="DESIGN">UI/UX Design</button>
+    <button type="button" class="category-tab" data-category="INTERNSHIPS">Internships (2026/27)</button>
+  </nav>
+
+  <!-- Main Feed Container -->
+  <main class="container">
+    <div id="feed-view">
+
+    <!-- Above-The-Fold Intro -->
+    <div class="intro-strip">
+      <div class="intro-text">
+        <h1>Stop searching 20 job boards. Start applying.</h1>
+        <p>Every verified opening in tech, product, data, and design. Direct employer application links.</p>
+      </div>
+      <div id="search-count" class="search-count-label">
+        Syncing sources...
+      </div>
+    </div>
+
+    <!-- Discovery Search Console & Quick Filter Pills -->
+    <section class="discovery-console" aria-label="Search and Filter">
+      <div class="search-input-wrap">
+        <span class="search-icon" aria-hidden="true">/</span>
+        <input 
+          type="text" 
+          id="search-input" 
+          class="search-field" 
+          placeholder="Search by role, company, or tech stack (e.g. Next.js, APM, Zepto, Kafka)..."
+          autocomplete="off"
+        >
+        <button type="button" id="search-clear-btn" class="search-clear-btn" aria-label="Clear search" style="display: none;">✕</button>
+        <span class="search-shortcut-hint">Press /</span>
+      </div>
+
+      <div class="filter-pills-row">
+        <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem; flex-shrink: 0;">QUICK:</span>
+        <button type="button" class="filter-pill" data-filter="last-1h">Last 1h</button>
+        <button type="button" class="filter-pill" data-filter="remote">Remote</button>
+        <button type="button" class="filter-pill" data-filter="hybrid">Hybrid</button>
+        <button type="button" class="filter-pill" data-filter="bengaluru">Bengaluru</button>
+        <button type="button" class="filter-pill" data-filter="delhi-ncr">Delhi-NCR</button>
+        <button type="button" class="filter-pill" data-filter="fresher">Fresher / 0-1y</button>
+        <button type="button" class="filter-pill" data-filter="internship">Internships</button>
+        <button type="button" class="filter-pill" data-filter="1-3y">1-3 yrs</button>
+        <button type="button" class="filter-pill" data-filter="fulltime">Full-time</button>
+        <button type="button" class="filter-pill" data-filter="has-salary">Salary Listed</button>
+        <button type="button" class="filter-pill" data-filter="deadline">Has Deadline</button>
+        <button type="button" class="filter-pill" id="pill-saved-filter" data-filter="saved">Saved</button>
+        <button type="button" class="filter-pill" id="pill-applied-filter" data-filter="applied">Applied</button>
+      </div>
+
+      <div id="eng-subfilters" style="display: none;">
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">ROLE:</span>
+          <button type="button" class="filter-pill role-pill" data-role="frontend">Frontend</button>
+          <button type="button" class="filter-pill role-pill" data-role="backend">Backend</button>
+          <button type="button" class="filter-pill role-pill" data-role="fullstack">Full Stack</button>
+          <button type="button" class="filter-pill role-pill" data-role="ai_ml_engineer">AI / ML</button>
+          <button type="button" class="filter-pill role-pill" data-role="devops_sre">DevOps / SRE</button>
+          <button type="button" class="filter-pill role-pill" data-role="security">Security</button>
+          <button type="button" class="filter-pill role-pill" data-role="mobile">Mobile</button>
+          <button type="button" class="filter-pill role-pill" data-role="software_developer">Software Dev</button>
+        </div>
+
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">LEVEL:</span>
+          <button type="button" class="filter-pill level-pill" data-level="Intern">Intern</button>
+          <button type="button" class="filter-pill level-pill" data-level="Entry / Junior">Entry / Junior</button>
+          <button type="button" class="filter-pill level-pill" data-level="Mid">Mid / II</button>
+          <button type="button" class="filter-pill level-pill" data-level="Senior">Senior / Sr</button>
+          <button type="button" class="filter-pill level-pill" data-level="Staff">Staff</button>
+          <button type="button" class="filter-pill level-pill" data-level="Lead / Manager">Lead / Manager</button>
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin: 0 0.25rem 0 0.5rem;">STACK:</span>
+          <button type="button" class="filter-pill stack-pill" data-stack="React">React</button>
+          <button type="button" class="filter-pill stack-pill" data-stack="Python">Python</button>
+          <button type="button" class="filter-pill stack-pill" data-stack="Go">Go</button>
+          <button type="button" class="filter-pill stack-pill" data-stack="Java">Java</button>
+          <button type="button" class="filter-pill stack-pill" data-stack="TypeScript">TypeScript</button>
+          <button type="button" class="filter-pill stack-pill" data-stack="Kubernetes">Kubernetes</button>
+        </div>
+      </div>
+
+      <div id="prod-subfilters" style="display: none;">
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">ROLE:</span>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="classic_pm">Product Manager</button>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="technical_pm">Technical PM</button>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="program_manager">Program Manager</button>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="growth_pm">Growth PM</button>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="product_marketing">Product Marketing</button>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="product_ops_analyst">Analyst / Ops</button>
+          <button type="button" class="filter-pill prod-role-pill" data-prod-role="business_strategy">Business / Strategy</button>
+        </div>
+
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">LEVEL:</span>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Intern">Intern</button>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Entry / Associate">APM / Associate</button>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Mid">Mid</button>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Senior">Senior</button>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Group / Lead">Group / Lead</button>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Principal">Principal</button>
+          <button type="button" class="filter-pill prod-level-pill" data-prod-level="Executive">Director / VP / CPO</button>
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin: 0 0.25rem 0 0.5rem;">DOMAIN:</span>
+          <button type="button" class="filter-pill prod-domain-pill" data-prod-domain="AI / ML">AI / ML</button>
+          <button type="button" class="filter-pill prod-domain-pill" data-prod-domain="Platform / API">Platform / API</button>
+          <button type="button" class="filter-pill prod-domain-pill" data-prod-domain="Growth">Growth</button>
+          <button type="button" class="filter-pill prod-domain-pill" data-prod-domain="Fintech">Fintech</button>
+          <button type="button" class="filter-pill prod-domain-pill" data-prod-domain="Mobile">Mobile</button>
+        </div>
+      </div>
+
+      <div id="design-subfilters" style="display: none;">
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">ROLE:</span>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="product_design">Product Designer</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="ui_ux_design">UI/UX Designer</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="ux_design">UX Designer</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="ui_design">UI Designer</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="ux_research">UX Researcher</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="ux_writing">UX Writer / Content</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="design_systems_uxe">Design Systems / UXE</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="motion_design">Motion</button>
+          <button type="button" class="filter-pill design-role-pill" data-design-role="visual_brand_graphic">Visual / Brand</button>
+        </div>
+
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">LEVEL:</span>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Intern">Intern</button>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Junior / Associate">Junior</button>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Mid">Mid</button>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Senior">Senior</button>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Lead / Staff">Lead / Staff</button>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Principal">Principal</button>
+          <button type="button" class="filter-pill design-level-pill" data-design-level="Executive">Director / Head</button>
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin: 0 0.25rem 0 0.5rem;">SPECIALIZATION:</span>
+          <button type="button" class="filter-pill design-spec-pill" data-design-spec="Mobile">Mobile</button>
+          <button type="button" class="filter-pill design-spec-pill" data-design-spec="Web">Web</button>
+          <button type="button" class="filter-pill design-spec-pill" data-design-spec="Design Systems">Design Systems</button>
+          <button type="button" class="filter-pill design-spec-pill" data-design-spec="Motion">Motion</button>
+          <button type="button" class="filter-pill design-spec-pill" data-design-spec="Growth">Growth</button>
+        </div>
+      </div>
+
+      <div id="ml-subfilters" style="display: none;">
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">ROLE:</span>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="mle">ML Engineer</button>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="ai_engineer">AI Engineer</button>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="genai_llm">GenAI / LLM</button>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="research_scientist">Research / Applied Scientist</button>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="mlops">MLOps / Platform</button>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="data_scientist">Data Scientist (ML)</button>
+          <button type="button" class="filter-pill ml-role-pill" data-ml-role="ai_pm">AI PM</button>
+        </div>
+
+        <div class="filter-pills-row" style="margin-top: 0.5rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin-right: 0.25rem;">LEVEL:</span>
+          <button type="button" class="filter-pill ml-level-pill" data-ml-level="Intern">Intern</button>
+          <button type="button" class="filter-pill ml-level-pill" data-ml-level="Entry / Junior">Entry / Junior</button>
+          <button type="button" class="filter-pill ml-level-pill" data-ml-level="Mid / Standard">Mid</button>
+          <button type="button" class="filter-pill ml-level-pill" data-ml-level="Senior">Senior</button>
+          <button type="button" class="filter-pill ml-level-pill" data-ml-level="Staff">Staff</button>
+          <button type="button" class="filter-pill ml-level-pill" data-ml-level="Principal">Principal</button>
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); margin: 0 0.25rem 0 0.5rem;">SIGNAL:</span>
+          <button type="button" class="filter-pill ml-stack-pill" data-ml-stack="PyTorch">PyTorch</button>
+          <button type="button" class="filter-pill ml-stack-pill" data-ml-stack="LLM">LLM</button>
+          <button type="button" class="filter-pill ml-stack-pill" data-ml-stack="RAG">RAG</button>
+          <button type="button" class="filter-pill ml-stack-pill" data-ml-stack="AI Agents">AI Agents</button>
+          <button type="button" class="filter-pill ml-stack-pill" data-ml-stack="MLOps">MLOps</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Immediate Job Grid (Directly Visible Above The Fold) -->
+    <section id="job-grid" class="job-grid" aria-label="Job Postings Feed">
+      <!-- Injected dynamically via app.js -->
+    </section>
+
+    <!-- Empty Search State -->
+    <div id="empty-state" class="brutal-box" style="display: none; padding: 3rem 1.5rem; text-align: center; margin-bottom: 3.5rem;">
+      <h3 style="font-family: var(--font-display); font-size: 1.3rem; margin-bottom: 0.5rem;">No openings match your query</h3>
+      <p style="color: var(--ink-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">Try relaxing your filter pills or search for common terms like "React", "Frontend", or "Bengaluru".</p>
+      <button type="button" class="brutal-btn brutal-btn-primary" onclick="window.resetAllFilters && window.resetAllFilters();">
+        Reset All Filters
+      </button>
+    </div>
+
+    <!-- LOWER SECTION: Placed below the feed near footer (As required) -->
+    <section class="lower-metrics-section">
+      <div class="section-label">Live Platform Telemetry</div>
+      <h2 class="section-heading">Built for Speed. Verified Daily.</h2>
+
+      <!-- Editorial How-It-Works + Live Stats Split Section -->
+      <section id="manifesto" class="oopsok-editorial-split">
+        <div class="oopsok-editorial-left">
+          <div class="oopsok-eyebrow">STOP CHECKING 20 BOARDS</div>
+          <div class="oopsok-editorial-top">
+            <h2 class="oopsok-editorial-title">Nobody misses an opening because they checked too late.</h2>
+            <p class="oopsok-editorial-desc">
+              OOPSOK brings active tech, AI, product, design, and internship roles from the most used company career pages and hiring portals into one feed. No login walls, no expired postings — straight to the employer's page.
+            </p>
+          </div>
+
+          <div class="oopsok-editorial-actions">
+            <button type="button" class="oopsok-ed-btn-primary" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+              BROWSE ALL ROLES
+            </button>
+            <button type="button" class="oopsok-ed-btn-secondary" onclick="document.querySelector('[data-category=INTERNSHIPS]').click(); window.scrollTo({top:0,behavior:'smooth'})">
+              EXPLORE INTERNSHIPS
+            </button>
+          </div>
+
+          <div class="oopsok-editorial-share">
+            <div class="oopsok-share-label">Send it to the group chat that always finds out too late</div>
+            <div class="oopsok-share-links">
+              <button type="button" class="oopsok-share-chip" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('Live tech, AI, product & internship roles in one place: ' + window.location.origin), '_blank', 'noopener,noreferrer')">WhatsApp</button>
+              <button type="button" class="oopsok-share-chip" onclick="window.open('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(window.location.origin), '_blank', 'noopener,noreferrer')">LinkedIn</button>
+              <button type="button" class="oopsok-share-chip" onclick="window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent('Live tech, AI, product & internship roles on OOPSOK') + '&url=' + encodeURIComponent(window.location.origin), '_blank', 'noopener,noreferrer')">Post on X</button>
+              <button type="button" class="oopsok-share-chip" onclick="navigator.clipboard.writeText(window.location.origin); showToast('Copied OOPSOK link!');">Copy link</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="oopsok-editorial-stats">
+          <div class="oopsok-ed-stat">
+            <div id="stat-total" class="oopsok-ed-num">—</div>
+            <div class="oopsok-ed-label">OPEN RIGHT NOW</div>
+            <div class="oopsok-ed-sub">MOST USED CAREER PAGES &amp; PORTALS</div>
+          </div>
+          <div class="oopsok-ed-stat">
+            <div id="stat-weekly" class="oopsok-ed-num">—</div>
+            <div class="oopsok-ed-label">ADDED THIS WEEK</div>
+            <div class="oopsok-ed-sub">EXPIRED LISTINGS REMOVED</div>
+          </div>
+          <div class="oopsok-ed-stat">
+            <div id="stat-payroll" class="oopsok-ed-num">0%</div>
+            <div class="oopsok-ed-label">LOGIN WALLS</div>
+            <div class="oopsok-ed-sub">DIRECT EMPLOYER APPLICATION LINKS</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ Section -->
+      <section class="faq-section">
+        <h2 class="section-heading">Frequently Asked Questions</h2>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <button type="button" class="faq-question">
+              <span>Where do OOPSOK listings come from?</span>
+              <span class="faq-chevron">▼</span>
+            </button>
+            <div class="faq-answer">
+              OOPSOK brings together active openings from the most used company career pages and hiring portals, normalizes roles by category, and deduplicates repeat listings automatically.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-question">
+              <span>Do I need to upload my resume or create a profile?</span>
+              <span class="faq-chevron">▼</span>
+            </button>
+            <div class="faq-answer">
+              No. OOPSOK is strictly an opportunity discovery platform, not an intermediary applicant tracking system. Clicking "Apply Direct" takes you straight to the employer's application page.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-question">
+              <span>How often are listings updated?</span>
+              <span class="faq-chevron">▼</span>
+            </button>
+            <div class="faq-answer">
+              Listings are refreshed continuously, and closed or expired openings are automatically removed from the index so you don't waste time on dead roles.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-question">
+              <span>Is OOPSOK free to use?</span>
+              <span class="faq-chevron">▼</span>
+            </button>
+            <div class="faq-answer">
+              Yes. Browsing, filtering, deadline reminders, and direct employer application links are 100% free with zero login walls.
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </section>
+    </div> <!-- end feed-view -->
+  </main>
+
+  <!-- ==========================================================================
+       FULLPAGE OPPORTUNITY VIEW (EXACT BRABBLE IMAGE 2 REPRODUCTION)
+       ========================================================================== -->
+  <div id="fullpage-view" class="fullpage-opportunity-container" style="display: none;">
+    <!-- Top Sticky Nav for Opportunity Page -->
+    <header class="fullpage-top-nav">
+      <div class="fullpage-nav-inner">
+        <div class="fullpage-nav-left">
+          <a href="/" class="header-brand" onclick="event.preventDefault(); closeOpportunityFullPage();">
+            <span class="brand-badge">OOPSOK</span>
+          </a>
+        </div>
+        <div class="fullpage-nav-right">
+          <button type="button" id="btn-nav-feed" class="btn-fullpage-text-link" onclick="closeOpportunityFullPage()">
+            OPEN CALLS
+          </button>
+          <button type="button" id="btn-fullpage-prev" class="btn-fullpage-back" onclick="openPrevOpportunity()" aria-label="Previous matching opportunity" title="Previous matching opportunity (Left Arrow)">
+            ‹
+          </button>
+          <button type="button" id="btn-fullpage-next" class="btn-fullpage-back" onclick="openNextOpportunity()" aria-label="Next matching opportunity" title="Next matching opportunity (Right Arrow)">
+            ›
+          </button>
+          <button type="button" id="btn-fullpage-close" class="btn-fullpage-back btn-fullpage-close" onclick="closeOpportunityFullPage()" aria-label="Close opportunity page" title="Back to feed (Esc)">
+            ✕
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container (Max width 1220px) -->
+    <div class="fullpage-main-wrap">
+      <!-- Opportunity Badges & Header -->
+      <div class="fullpage-header-row">
+        <div class="fullpage-badges-row">
+          <span id="fp-cat-badge" class="fp-meta-pill">ROLE</span>
+          <span id="fp-platform-badge" class="fp-meta-pill">VERIFIED SOURCE</span>
+        </div>
+        <h1 id="fp-title" class="fullpage-main-title">Loading opportunity...</h1>
+        <div id="fp-company" class="fullpage-company-subtitle">—</div>
+        <div id="fp-verified-notice" class="fullpage-verified-line">
+          Posted recently
+        </div>
+      </div>
+
+      <!-- Two-Column Layout -->
+      <div class="fullpage-columns-grid">
+        <!-- Left Column: Verified Facts, CTA & Fast Actions -->
+        <div class="fullpage-col-left">
+          <!-- 2x3 Facts Grid -->
+          <div class="fp-facts-grid">
+            <div class="fp-fact-cell">
+              <div class="fp-fact-label">DEADLINE / STATUS</div>
+              <div id="fp-fact-deadline" class="fp-fact-val">Not specified</div>
+            </div>
+            <div class="fp-fact-cell">
+              <div id="fp-fact-prize-label" class="fp-fact-label">COMPENSATION</div>
+              <div id="fp-fact-salary" class="fp-fact-val">See listing</div>
+            </div>
+            <div class="fp-fact-cell">
+              <div class="fp-fact-label">WORK MODE & PLACE</div>
+              <div id="fp-fact-mode" class="fp-fact-val">—</div>
+            </div>
+            <div class="fp-fact-cell">
+              <div id="fp-fact-fee-label" class="fp-fact-label">EXPERIENCE</div>
+              <div id="fp-fact-exp" class="fp-fact-val">Not mentioned</div>
+            </div>
+            <div class="fp-fact-cell">
+              <div id="fp-fact-team-label" class="fp-fact-label">ROLE TYPE</div>
+              <div id="fp-fact-team" class="fp-fact-val">—</div>
+            </div>
+            <div class="fp-fact-cell">
+              <div class="fp-fact-label">ELIGIBILITY</div>
+              <div id="fp-fact-eligibility" class="fp-fact-val">See listing</div>
+            </div>
+          </div>
+
+          <!-- Big Brutalist Coral CTA Button -->
+          <a id="fp-apply-btn" href="#" target="_blank" rel="noopener noreferrer" class="fp-coral-cta-btn">
+            <div class="fp-cta-text-wrap">
+              <div id="fp-cta-micro-badge" class="fp-cta-micro">OPEN · GO NOW</div>
+              <div id="fp-cta-main-text" class="fp-cta-title">Apply Direct</div>
+            </div>
+            <div class="fp-cta-arrow-box">→</div>
+          </a>
+
+          <!-- Direct Action Buttons -->
+          <div class="fp-actions-row">
+            <button id="fp-calendar-btn" type="button" class="brutal-btn brutal-btn-green" style="flex: 1.2; padding: 0.85rem; font-weight: 800; font-size: 0.9rem;">
+              Add to Google Calendar
+            </button>
+            <button id="fp-copy-btn" type="button" class="brutal-btn" style="flex: 1; padding: 0.85rem; font-weight: 700; font-size: 0.9rem;">
+              Copy Direct Link
+            </button>
+          </div>
+          <div class="fp-actions-row" style="margin-top: -0.75rem;">
+            <button id="fp-save-btn" type="button" class="brutal-btn" style="flex: 1; padding: 0.75rem; font-weight: 800; font-size: 0.85rem;">
+              ☆ Save Role
+            </button>
+            <button id="fp-apply-mark-btn" type="button" class="brutal-btn" style="flex: 1; padding: 0.75rem; font-weight: 800; font-size: 0.85rem;">
+              ✓ Mark Applied
+            </button>
+          </div>
+
+          <!-- Direct Source Callout -->
+          <div class="fp-promo-card">
+            <div class="fp-promo-badge">DIRECT SOURCE</div>
+            <p style="margin: 0.4rem 0 0 0; font-size: 0.82rem; color: #B4B0BE; line-height: 1.5;">
+              Direct link to the employer's career page or portal — no intermediary account, no resume wall, and direct ATS application routing.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Column: Share Card Studio -->
+        <div class="fullpage-col-right">
+          <div class="fp-share-studio-box">
+            <div class="fp-share-header">
+              <div class="fp-share-tag">
+                <span style="color: #EF4444; font-size: 0.85rem; margin-right: 0.35rem;">■</span> SHARE IT
+              </div>
+              <h2 class="fp-share-title">Make a share card</h2>
+              <p class="fp-share-sub">Save a story, square or wide image for this listing. Only facts from the live listing go on it.</p>
+            </div>
+
+            <!-- Ratio Selector Tabs -->
+            <div class="fp-ratio-tabs">
+              <button type="button" class="fp-ratio-tab" data-ratio="story">STORY</button>
+              <button type="button" class="fp-ratio-tab active" data-ratio="square">SQUARE</button>
+              <button type="button" class="fp-ratio-tab" data-ratio="wide">WIDE</button>
+            </div>
+
+            <!-- OOPSOK Pass Preview Card with QR Code -->
+            <div class="fp-card-preview-wrap">
+              <div id="fp-share-card-container" class="brabble-card-preview square">
+                <div class="preview-header-bar">
+                  <span id="fp-card-brand" class="preview-brand-mark">OOPSOK</span>
+                  <span id="fp-card-meta-tag">OPPORTUNITY · OPEN</span>
+                </div>
+                <div class="preview-body">
+                  <div class="preview-top-meta">
+                    <div id="fp-card-company" class="preview-company-tag">OFFICIAL LISTING</div>
+                    <div id="fp-preview-stamp" class="preview-status-stamp">
+                      <span id="fp-stamp-top" class="stamp-top">OPEN</span>
+                      <span id="fp-stamp-sub" class="stamp-sub">DIRECT</span>
+                    </div>
+                  </div>
+                  <div id="fp-card-title" class="preview-job-title">Loading...</div>
+
+                  <div class="preview-bottom-grid">
+                    <div class="preview-facts-matrix">
+                      <div class="preview-fact is-accent">
+                        <div class="pf-label">STATUS</div>
+                        <div id="fp-card-fact-deadline" class="pf-val">Open</div>
+                      </div>
+                      <div class="preview-fact">
+                        <div id="fp-card-label-prize" class="pf-label">COMPENSATION</div>
+                        <div id="fp-card-fact-prize" class="pf-val">See listing</div>
+                      </div>
+                      <div class="preview-fact">
+                        <div class="pf-label">MODE</div>
+                        <div id="fp-card-fact-mode" class="pf-val">In-Office</div>
+                      </div>
+                      <div class="preview-fact">
+                        <div id="fp-card-label-fee" class="pf-label">EXPERIENCE</div>
+                        <div id="fp-card-fact-fee" class="pf-val">Not mentioned</div>
+                      </div>
+                    </div>
+
+                    <div class="preview-qr-col">
+                      <div id="fp-card-qr" class="preview-qr-wrap"></div>
+                      <div class="preview-qr-hint">SCAN TO OPEN</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="preview-footer-bar">
+                  <span class="preview-footer-domain">OOPSOK</span>
+                  <span id="fp-card-footer-source" class="preview-footer-source">DIRECT LINK</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Share & Download Buttons -->
+            <div class="fp-share-btn-row">
+              <button id="btn-share-trigger" type="button" class="brutal-btn" style="flex: 1; padding: 0.85rem; font-weight: 800; font-size: 0.88rem;">
+                SHARE CARD
+              </button>
+              <button id="btn-download-trigger" type="button" class="brutal-btn brutal-btn-primary" style="flex: 1; padding: 0.85rem; font-weight: 800; font-size: 0.88rem;">
+                DOWNLOAD PNG
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-msg" class="toast-msg">Copied!</div>
+
+  <!-- Footer -->
+  <footer class="footer oopsok-footer">
+    <div class="oopsok-footer-inner">
+      <div class="oopsok-footer-brand-col">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+          <span class="brand-badge" style="font-size: 1.05rem;">OOPSOK</span>
+        </div>
+        <h3 class="oopsok-footer-tagline">Every open role,<br>in one place.</h3>
+        <button type="button" class="oopsok-footer-cta" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+          BROWSE ALL ROLES
+        </button>
+      </div>
+
+      <div class="oopsok-footer-cols">
+        <div class="oopsok-footer-col">
+          <h4><span class="sq-dot">■</span> CATEGORIES</h4>
+          <ul class="oopsok-footer-list">
+            <li><button type="button" class="oopsok-footer-row" onclick="document.querySelector('[data-category=ENGINEERING]').click(); window.scrollTo({top:0,behavior:'smooth'});"><span>Software Engineering</span><span class="row-arrow">›</span></button></li>
+            <li><button type="button" class="oopsok-footer-row" onclick="document.querySelector('[data-category=PRODUCT]').click(); window.scrollTo({top:0,behavior:'smooth'});"><span>Product Management</span><span class="row-arrow">›</span></button></li>
+            <li><button type="button" class="oopsok-footer-row" onclick="document.querySelector('[data-category=ML_AI]').click(); window.scrollTo({top:0,behavior:'smooth'});"><span>ML &amp; AI</span><span class="row-arrow">›</span></button></li>
+            <li><button type="button" class="oopsok-footer-row" onclick="document.querySelector('[data-category=DESIGN]').click(); window.scrollTo({top:0,behavior:'smooth'});"><span>UI/UX Design</span><span class="row-arrow">›</span></button></li>
+            <li><button type="button" class="oopsok-footer-row" onclick="document.querySelector('[data-category=INTERNSHIPS]').click(); window.scrollTo({top:0,behavior:'smooth'});"><span>Internships 2026/27</span><span class="row-arrow">›</span></button></li>
+          </ul>
+        </div>
+
+        <div class="oopsok-footer-col">
+          <h4><span class="sq-dot">■</span> COVERAGE</h4>
+          <ul class="oopsok-footer-list">
+            <li class="oopsok-footer-row static"><span>Most used career pages</span></li>
+            <li class="oopsok-footer-row static"><span>Top hiring portals</span></li>
+            <li class="oopsok-footer-row static"><span>Startup &amp; enterprise roles</span></li>
+            <li class="oopsok-footer-row static"><span>Internships &amp; early career</span></li>
+          </ul>
+        </div>
+
+        <div class="oopsok-footer-col">
+          <h4><span class="sq-dot">■</span> INTEGRITY</h4>
+          <ul class="oopsok-footer-list">
+            <li class="oopsok-footer-row static"><span>Zero candidate tracking</span></li>
+            <li class="oopsok-footer-row static"><span>Zero resume storage</span></li>
+            <li class="oopsok-footer-row static"><span>Direct employer links</span></li>
+            <li class="oopsok-footer-row static"><span>Deduplicated active index</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div>© 2026 OOPSOK. All application rights belong to respective hiring employers.</div>
+      <div style="display: flex; gap: 1rem;">
+        <span>DIRECT EMPLOYER LINKS</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/app.js?v=20261128_oopsok"></script>
+</body>
+</html>

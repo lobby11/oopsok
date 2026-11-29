@@ -1,0 +1,160 @@
+/**
+ * Unified LinkedIn Public Guest Jobs Scraper
+ * Queries Indian Fresher/Internships, Indian Unicorns (Lenskart, Zomato, Swiggy, PhonePe,
+ * Zepto, Flipkart, Physics Wallah, Porter, etc.), and MAANG (Meta, Microsoft, Apple, Amazon)
+ * all through one single config-driven scraper.
+ */
+
+import crypto from 'node:crypto';
+import { classifySoftwareDevJob } from '../lib/role_classifier.mjs';
+import { classifyProductJob } from '../lib/product_classifier.mjs';
+import { classifyDesignJob } from '../lib/design_classifier.mjs';
+import { classifyMlAiJob } from '../lib/ml_ai_classifier.mjs';
+
+const LINKEDIN_QUERIES = [
+  // Product Management (Last 1 hour)
+  { keywords: '"product manager"', location: 'India', expFilter: '1,2', isIntern: false },
+  { keywords: 'product management intern', location: 'India', expFilter: '1,2', isIntern: true },
+  // Software Engineering & Interns (Last 1 hour, all + early-career)
+  { keywords: 'software engineer', location: 'India', expFilter: '', isIntern: false },
+  { keywords: 'software engineer intern', location: 'India', expFilter: '1,2', isIntern: true },
+  // ML / AI & UI/UX Design (Last 1 hour)
+  { keywords: 'machine learning OR ai engineer', location: 'India', expFilter: '', isIntern: false },
+  { keywords: 'ui ux designer OR product designer', location: 'India', expFilter: '', isIntern: false },
+  // Indian Unicorns & MAANG India (Last 1 hour)
+  { keywords: 'Flipkart OR Swiggy OR Zomato OR Zepto OR PhonePe OR Razorpay OR CRED', location: 'India', expFilter: '', isIntern: false },
+  { keywords: 'Microsoft OR Meta OR Apple OR Amazon OR Google', location: 'India', expFilter: '', isIntern: false }
+];
+
+function decodeHtmlEntities(str = '') {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const MAX_AGE_MS = 60 * 60 * 1000; // Strict last 1 hour (includes Just now, 60s, 1m..60m)
+
+export async function scrapeLinkedIn() {
+  const jobs = [];
+  const seen = new Set();
+  const now = Date.now();
+
+  for (const q of LINKEDIN_QUERIES) {
+    try {
+      const params = new URLSearchParams({
+        keywords: q.keywords,
+        location: q.location,
+        f_TPR: 'r3600',
+        sortBy: 'DD',
+        start: '0'
+      });
+      if (q.expFilter) params.set('f_E', q.expFilter);
+      const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!res.ok) {
+        if (res.status === 429) await new Promise(r => setTimeout(r, 1200));
+        continue;
+      }
+      const html = await res.text();
+      await new Promise(r => setTimeout(r, 350));
+      if (!html.includes('base-card')) continue;
+
+      const cards = html.split('<li>').slice(1, 20);
+      for (const card of cards) {
+        const hrefMatch = card.match(/class="base-card__full-link[^"]*"[^>]*href="([^"]+)"/i);
+        const titleMatch = card.match(/class="base-search-card__title[^"]*"[^>]*>([\s\S]*?)<\/h3>/i) ||
+                           card.match(/class="sr-only"[^>]*>([\s\S]*?)<\/span>/i);
+        const compMatch = card.match(/class="base-search-card__subtitle[^"]*"[^>]*>([\s\S]*?)<\/h4>/i);
+        const locMatch = card.match(/class="job-search-card__location[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
+        const timeMatch = card.match(/<time[^>]*datetime="([^"]+)"[^>]*>([^<]*)<\/time>/i);
+
+        if (!hrefMatch || !titleMatch) continue;
+        // Parse exact relative time text (e.g. "45 minutes ago", "1 hour ago", "8 hours ago") because datetime="" only has YYYY-MM-DD
+        let postedMs = now;
+        if (timeMatch) {
+          const rel = (timeMatch[2] || '').toLowerCase().trim();
+          const numMatch = rel.match(/(\d+)/);
+          const n = numMatch ? parseInt(numMatch[1], 10) : 0;
+          if (/just now|second/i.test(rel)) {
+            postedMs = now - n * 1000;
+          } else if (/minute/i.test(rel)) {
+            postedMs = now - n * 60 * 1000;
+          } else if (/hour/i.test(rel)) {
+            postedMs = now - n * 60 * 60 * 1000;
+          } else if (/day|week|month|year/i.test(rel)) {
+            continue; // Strictly reject days/weeks/months old
+          } else {
+            const dMs = new Date(timeMatch[1]).getTime();
+            if (!isNaN(dMs)) postedMs = dMs;
+          }
+          if (now - postedMs > MAX_AGE_MS) continue;
+        }
+        const postedAt = new Date(postedMs).toISOString();
+
+        const cleanUrl = decodeHtmlEntities(hrefMatch[1]).split('?')[0];
+        const title = decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, ''));
+        const company = compMatch ? decodeHtmlEntities(compMatch[1].replace(/<[^>]+>/g, '')) : 'Tech Company';
+        const loc = locMatch ? decodeHtmlEntities(locMatch[1].replace(/<[^>]+>/g, '')) : 'India';
+
+        if (!title || !cleanUrl || seen.has(cleanUrl)) continue;
+        seen.add(cleanUrl);
+
+        // Classify strictly via our 4 domain classifiers
+        const designCls = classifyDesignJob(title, '', '');
+        const mlCls = classifyMlAiJob(title, '', '');
+        const prodCls = classifyProductJob(title, '', '');
+        const engCls = classifySoftwareDevJob(title, '', []);
+
+        let cat = null;
+        let sub = null;
+        if (designCls) { cat = designCls.category; sub = designCls.subCategory; }
+        else if (mlCls && !mlCls.drop && mlCls.isPrimaryMl) { cat = 'ML_AI'; sub = mlCls.subCategory; }
+        else if (prodCls && !prodCls.drop) { cat = prodCls.category; sub = prodCls.subCategory; }
+        else if (engCls && !engCls.drop) { cat = engCls.category; sub = engCls.subCategory; }
+        else continue;
+
+        const isIntern = q.isIntern || /\b(intern|internship|trainee|apprentice)\b/i.test(title);
+        const isRemote = /remote/i.test(loc);
+        const hash = crypto.createHash('md5').update(`li-${cleanUrl}`).digest('hex').slice(0, 12);
+
+        jobs.push({
+          id: `li-${hash}`,
+          title,
+          company,
+          category: cat,
+          subCategory: sub,
+          jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
+          experienceLevel: isIntern ? 'FRESHER' : null,
+          experienceLabel: isIntern ? 'Internship' : null,
+          roleLevel: isIntern ? 'Intern' : null,
+          workplaceType: isRemote ? 'REMOTE' : (/hybrid/i.test(loc) ? 'HYBRID' : 'ONSITE'),
+          workplacePolicy: isRemote ? 'Remote' : (/hybrid/i.test(loc) ? 'Hybrid' : 'In-Office'),
+          timing: isIntern ? 'Internship' : 'Full Time',
+          location: loc,
+          citySlug: /bengaluru|bangalore/i.test(loc) ? 'bengaluru' : (/delhi|noida|gurgaon|gurugram/i.test(loc) ? 'delhi-ncr' : (isRemote ? 'remote' : 'india')),
+          salary: { label: null, minInr: null, maxInr: null },
+          skills: [],
+          platform: 'LinkedIn',
+          applyUrl: cleanUrl,
+          shareUrl: `/job/li-${hash}`,
+          postedAt,
+          deadline: null,
+          expiresAt: new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          contentHash: hash
+        });
+      }
+    } catch (err) {
+      console.warn(`[LinkedIn ${q.keywords}] Notice:`, err.message);
+    }
+  }
+
+  return jobs;
+}

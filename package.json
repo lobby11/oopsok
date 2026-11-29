@@ -1,0 +1,23 @@
+{
+  "name": "roon",
+  "version": "1.0.0",
+  "description": "ROON — Brabble-inspired Multi-Platform Job Discovery Engine",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "scrape": "node scripts/ingest.mjs",
+    "ingest": "node scripts/ingest.mjs"
+  },
+  "keywords": [
+    "job-board",
+    "aggregator",
+    "neo-brutalist",
+    "brabble",
+    "ats-scraper",
+    "career-discovery"
+  ],
+  "author": "ROON Team",
+  "license": "MIT"
+}
