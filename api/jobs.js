@@ -22,7 +22,7 @@ export async function loadSnapshotJobs() {
     try {
       const remoteJobs = await fetchActiveJobsFromSupabase();
       if (Array.isArray(remoteJobs) && remoteJobs.length > 0) {
-        return { jobs: filterActive(remoteJobs), refreshedAt: new Date().toISOString() };
+        return { jobs: filterActive(remoteJobs), refreshedAt: new Date().toISOString(), origin: 'supabase' };
       }
     } catch (err) {
       console.warn('[Vercel /api/jobs] Supabase read warning:', err.message);
@@ -31,9 +31,9 @@ export async function loadSnapshotJobs() {
   const fallbackPath = path.resolve(process.cwd(), 'public/data/jobs.json');
   if (fs.existsSync(fallbackPath)) {
     const snap = JSON.parse(fs.readFileSync(fallbackPath, 'utf-8'));
-    return { jobs: filterActive(snap.jobs || []), refreshedAt: snap.refreshedAt || new Date().toISOString() };
+    return { jobs: filterActive(snap.jobs || []), refreshedAt: snap.refreshedAt || new Date().toISOString(), origin: 'static-fallback' };
   }
-  return { jobs: [], refreshedAt: new Date().toISOString() };
+  return { jobs: [], refreshedAt: new Date().toISOString(), origin: 'empty' };
 }
 
 export default async function handler(req, res) {
@@ -80,6 +80,7 @@ export default async function handler(req, res) {
 
   res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
   res.status(200).json({
+    origin: snap.origin,
     refreshedAt: snap.refreshedAt,
     total,
     filteredCount: jobs.length,
@@ -87,3 +88,4 @@ export default async function handler(req, res) {
     jobs
   });
 }
+

@@ -16,6 +16,7 @@ export default async function handler(req, res) {
 
   res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
   res.status(200).json({
+    origin: snap.origin,
     total: jobs.length,
     weekly,
     engineering: jobs.filter(j => j.category === 'ENGINEERING').length,
@@ -26,3 +27,4 @@ export default async function handler(req, res) {
     refreshedAt: snap.refreshedAt
   });
 }
+

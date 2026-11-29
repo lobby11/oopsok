@@ -217,13 +217,22 @@ export async function runIngestion() {
     }
   });
 
-  // Merge previously active incremental-window listings (12h first-run / 1h subsequent) so all stay in jobs.json / Supabase
+  // Merge previously active incremental-window listings (12h/1h remote boards + recent 48h LinkedIn) so all stay in jobs.json / Supabase
   const INCREMENTAL_PLATFORMS = new Set(['WeWorkRemotely', 'Himalayas', 'WorkingNomads']);
+  const LINKEDIN_KEEP_MS = 48 * 60 * 60 * 1000;
+  const keepIfIncrementalOrRecentLinkedIn = (j) => {
+    if (INCREMENTAL_PLATFORMS.has(j.platform)) return true;
+    if (j.platform === 'LinkedIn') {
+      const ts = new Date(j.postedAt || j.firstSeenAt || 0).getTime();
+      return !isNaN(ts) && (Date.now() - ts) <= LINKEDIN_KEEP_MS;
+    }
+    return false;
+  };
   let prevIncrementalLoaded = false;
   if (fs.existsSync(DATA_PATH)) {
     try {
       const prevSnap = JSON.parse(fs.readFileSync(DATA_PATH, 'utf-8'));
-      const prevIncremental = (prevSnap.jobs || []).filter(j => INCREMENTAL_PLATFORMS.has(j.platform));
+      const prevIncremental = (prevSnap.jobs || []).filter(keepIfIncrementalOrRecentLinkedIn);
       scrapedJobs.push(...prevIncremental);
       prevIncrementalLoaded = true;
     } catch (e) {}
@@ -232,7 +241,7 @@ export async function runIngestion() {
     try {
       const remoteJobs = await fetchActiveJobsFromSupabase();
       if (Array.isArray(remoteJobs)) {
-        scrapedJobs.push(...remoteJobs.filter(j => INCREMENTAL_PLATFORMS.has(j.platform)));
+        scrapedJobs.push(...remoteJobs.filter(keepIfIncrementalOrRecentLinkedIn));
       }
     } catch (e) {}
   }
@@ -327,7 +336,7 @@ export async function runIngestion() {
       j.secondaryRoles = designCls.secondaryRoles || [];
       j.roleConfidence = designCls.roleConfidence;
       j.classificationSource = designCls.classificationSource;
-    } else if (mlCls && mlCls.isPrimaryMl) {
+    } else if (mlCls && (mlCls.isPrimaryMl || mlCls.role === 'data_scientist')) {
       j.category = 'ML_AI';
       j.canonicalRole = mlCls.canonicalRole;
       j.subCategory = mlCls.subCategory;

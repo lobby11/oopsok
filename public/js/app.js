@@ -416,8 +416,13 @@
     if (filters.has('onsite')) workplacePills.push('ONSITE');
 
     const locationPills = [];
+    if (filters.has('india')) {
+      locationPills.push('india', 'bengaluru', 'bangalore', 'mumbai', 'delhi', 'gurugram', 'gurgaon', 'noida', 'hyderabad', 'pune', 'chennai', 'kolkata', 'ahmedabad', 'jaipur', 'kochi', 'karnataka', 'maharashtra', 'telangana', 'tamil nadu', 'gujarat', 'uttar pradesh', 'haryana');
+    }
     if (filters.has('bengaluru')) locationPills.push('bengaluru', 'bangalore');
     if (filters.has('delhi-ncr')) locationPills.push('gurugram', 'delhi', 'noida', 'gurgaon');
+    if (filters.has('mumbai')) locationPills.push('mumbai', 'navi mumbai', 'thane');
+    if (filters.has('hyderabad')) locationPills.push('hyderabad');
 
     const wantsFresher = filters.has('fresher');
     const wants1to3 = filters.has('1-3y');

@@ -12,15 +12,20 @@ import { classifyDesignJob } from '../lib/design_classifier.mjs';
 import { classifyMlAiJob } from '../lib/ml_ai_classifier.mjs';
 
 const LINKEDIN_QUERIES = [
+  // ML & AI (Last 1 hour — dedicated queries so ML/AI is rich)
+  { keywords: '"machine learning engineer" OR "ml engineer"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"ai engineer" OR "generative ai" OR "llm"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"data scientist"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"machine learning intern" OR "ai intern" OR "data science intern"', location: 'India', expFilter: '1,2', isIntern: true },
   // Product Management (Last 1 hour)
-  { keywords: '"product manager"', location: 'India', expFilter: '1,2', isIntern: false },
+  { keywords: '"product manager"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"associate product manager" OR "product analyst"', location: 'India', expFilter: '1,2', isIntern: false },
   { keywords: 'product management intern', location: 'India', expFilter: '1,2', isIntern: true },
-  // Software Engineering & Interns (Last 1 hour, all + early-career)
+  // UI/UX Design (Last 1 hour)
+  { keywords: '"ui ux designer" OR "product designer"', location: 'India', expFilter: '', isIntern: false },
+  // Software Engineering & Interns (Last 1 hour)
   { keywords: 'software engineer', location: 'India', expFilter: '', isIntern: false },
   { keywords: 'software engineer intern', location: 'India', expFilter: '1,2', isIntern: true },
-  // ML / AI & UI/UX Design (Last 1 hour)
-  { keywords: 'machine learning OR ai engineer', location: 'India', expFilter: '', isIntern: false },
-  { keywords: 'ui ux designer OR product designer', location: 'India', expFilter: '', isIntern: false },
   // Indian Unicorns & MAANG India (Last 1 hour)
   { keywords: 'Flipkart OR Swiggy OR Zomato OR Zepto OR PhonePe OR Razorpay OR CRED', location: 'India', expFilter: '', isIntern: false },
   { keywords: 'Microsoft OR Meta OR Apple OR Amazon OR Google', location: 'India', expFilter: '', isIntern: false }
@@ -67,7 +72,7 @@ export async function scrapeLinkedIn() {
       await new Promise(r => setTimeout(r, 350));
       if (!html.includes('base-card')) continue;
 
-      const cards = html.split('<li>').slice(1, 20);
+      const cards = html.split('<li>').slice(1, 26);
       for (const card of cards) {
         const hrefMatch = card.match(/class="base-card__full-link[^"]*"[^>]*href="([^"]+)"/i);
         const titleMatch = card.match(/class="base-search-card__title[^"]*"[^>]*>([\s\S]*?)<\/h3>/i) ||
@@ -107,6 +112,8 @@ export async function scrapeLinkedIn() {
         if (!title || !cleanUrl || seen.has(cleanUrl)) continue;
         seen.add(cleanUrl);
 
+        const isIntern = q.isIntern || /\b(intern|internship|trainee|apprentice)\b/i.test(title);
+
         // Classify strictly via our 4 domain classifiers
         const designCls = classifyDesignJob(title, '', '');
         const mlCls = classifyMlAiJob(title, '', '');
@@ -116,12 +123,15 @@ export async function scrapeLinkedIn() {
         let cat = null;
         let sub = null;
         if (designCls) { cat = designCls.category; sub = designCls.subCategory; }
-        else if (mlCls && !mlCls.drop && mlCls.isPrimaryMl) { cat = 'ML_AI'; sub = mlCls.subCategory; }
+        else if (mlCls && !mlCls.drop && (mlCls.isPrimaryMl || mlCls.role === 'data_scientist' || isIntern)) { cat = 'ML_AI'; sub = mlCls.subCategory; }
         else if (prodCls && !prodCls.drop) { cat = prodCls.category; sub = prodCls.subCategory; }
         else if (engCls && !engCls.drop) { cat = engCls.category; sub = engCls.subCategory; }
+        else if (/\b(machine learning|artificial intelligence|deep learning|genai|llm|nlp|computer vision|data scien)/i.test(title)) {
+          cat = 'ML_AI';
+          sub = 'AI / ML Engineer';
+        }
         else continue;
 
-        const isIntern = q.isIntern || /\b(intern|internship|trainee|apprentice)\b/i.test(title);
         const isRemote = /remote/i.test(loc);
         const hash = crypto.createHash('md5').update(`li-${cleanUrl}`).digest('hex').slice(0, 12);
 

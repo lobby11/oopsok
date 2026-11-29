@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const INDIA_LOC_REGEX = /\b(india|bengaluru|bangalore|mumbai|delhi|gurugram|gurgaon|noida|hyderabad|pune|chennai|kolkata|ahmedabad|jaipur|kochi)\b/i;
+const INDIA_LOC_REGEX = /\b(india|bengaluru|bangalore|mumbai|delhi|gurugram|gurgaon|noida|hyderabad|pune|chennai|kolkata|ahmedabad|jaipur|kochi|karnataka|maharashtra|telangana|tamil nadu|uttar pradesh|haryana|gujarat|west bengal|rajasthan|kerala|chandigarh|indore|bhopal|nagpur|coimbatore|vadodara|surat)\b/i;
 const INDIAN_COMPANIES = new Set(['razorpay', 'cred', 'meesho', 'groww', 'paytm', 'zeta', 'druva', 'commerceiq', 'sarvam ai', 'flipkart', 'swiggy', 'zomato', 'zepto', 'phonepe', 'lenskart', 'physics wallah', 'cars24', 'porter']);
 
 export function applySeenLedger(jobs, ledgerPath, existingJobsPath, nowMs = Date.now()) {
@@ -144,14 +144,18 @@ const TOP_COMPANIES = new Set([
 ]);
 
 export function isTopCompanyCareerLastHour(job, nowMs = Date.now()) {
+  if (!isIndianOpportunity(job)) return false;
   const comp = (job.company || '').toLowerCase();
-  const isTopCareer = TOP_CAREER_PLATFORMS.has(job.platform) || TOP_COMPANIES.has(comp);
-  if (!isTopCareer) return false;
+  const isPrioritySource =
+    TOP_CAREER_PLATFORMS.has(job.platform) ||
+    TOP_COMPANIES.has(comp) ||
+    job.platform === 'LinkedIn';
+  if (!isPrioritySource) return false;
 
   const postMs = new Date(job.postedAt || job.firstSeenAt || 0).getTime();
   if (isNaN(postMs)) return false;
   const ageMs = nowMs - postMs;
-  return ageMs >= 0 && ageMs <= 60 * 60 * 1000;
+  return ageMs >= 0 && ageMs <= 90 * 60 * 1000;
 }
 
 export function computeRankTier(job, nowMs = Date.now()) {
@@ -264,7 +268,7 @@ export function rankAndInterleaveJobs(jobs) {
 
   for (const job of jobs) {
     const tier = computeRankTier(job, nowMs);
-    job.rankTier = tier === 0 ? 1 : tier;
+    job.rankTier = tier;
     (buckets[tier] || buckets[4]).push(job);
   }
 
