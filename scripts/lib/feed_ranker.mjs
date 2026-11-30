@@ -258,8 +258,21 @@ function interleaveTierJobs(tierJobs) {
     else bOld.push(job);
   }
 
+  const b1hCounts = new Map();
+  const b1hCapped = [];
+  for (const job of b1h) {
+    const p = job.platform || 'Direct';
+    const c = b1hCounts.get(p) || 0;
+    if (c < 8) {
+      b1hCounts.set(p, c + 1);
+      b1hCapped.push(job);
+    } else {
+      b24h.push(job);
+    }
+  }
+
   return [
-    ...interleaveBucket(b1h),
+    ...interleaveBucket(b1hCapped),
     ...interleaveBucket(b24h),
     ...interleaveBucket(b48h),
     ...interleaveBucket(b7d),
@@ -278,7 +291,19 @@ export function rankAndInterleaveJobs(jobs) {
     (buckets[tier] || buckets[4]).push(job);
   }
 
-  const sortedFreshTop = interleaveBucket([...buckets[0]]);
+  const platformCounts0 = new Map();
+  const capped0 = [];
+  for (const j of buckets[0]) {
+    const p = j.platform || 'Direct';
+    const c = platformCounts0.get(p) || 0;
+    if (c < 8) {
+      platformCounts0.set(p, c + 1);
+      capped0.push(j);
+    } else {
+      buckets[1].push(j);
+    }
+  }
+  const sortedFreshTop = interleaveBucket(capped0);
 
   return [
     ...sortedFreshTop,

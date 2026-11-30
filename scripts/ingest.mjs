@@ -378,7 +378,7 @@ export async function runIngestion() {
     if (!j.eligibility && jdText) {
       const explicitElig = jdText.match(/(?:^|\n)\s*Eligibility\s*(?:[:\-]|\n+)\s*([^\n\r]{4,90})/i);
       const batchMatch = jdText.match(/\b(202[4-8])\s*(?:batch|graduates?|passouts?)\b/i);
-      const caseSensitiveDeg = jdText.match(/\b(B\.?E\.?|M\.?E\.?|B\.?Tech|M\.?Tech|MCA|BCA|B\.?Sc|M\.?Sc|MBA|BBA|Ph\.?D)\b/);
+      const caseSensitiveDeg = jdText.match(/\b(B\.E\.?|M\.E\.?|B\.?Tech|M\.?Tech|MCA|BCA|B\.?Sc|M\.?Sc|MBA|BBA|Ph\.?D)\b/);
       const degMatch = caseSensitiveDeg || jdText.match(/\b(b\.?tech|m\.?tech|bachelor'?s\s+degree|undergraduate\s+degree|master'?s\s+degree|college\s+students?\s+only|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;\n]{0,40})\b/i);
       if (explicitElig) {
         j.eligibility = explicitElig[1].trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, '');
