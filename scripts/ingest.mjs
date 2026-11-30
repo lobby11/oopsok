@@ -434,6 +434,11 @@ export async function runIngestion() {
       }
     }
 
+    if (j.jobType === 'INTERNSHIP' && (!j.roleLevel || j.roleLevel === 'Standard')) {
+      j.roleLevel = 'Intern';
+      if (!j.experienceLabel) j.experienceLabel = 'Internship';
+    }
+
     // Extract explicit experience from JD text if not already set (never guess)
     if (!j.experienceLabel && jdText) {
       const expRange = jdText.match(/(\d+)\s*(?:-|to|–)\s*(\d+)\s*(?:years?|yrs?)\s+(?:of\s+)?(?:relevant\s+|work\s+|practical\s+)?experience/i);

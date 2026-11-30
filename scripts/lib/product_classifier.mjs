@@ -69,7 +69,7 @@ export function normalizeProductTitle(rawTitle) {
 }
 
 export function extractProductSeniority(normalizedTitle) {
-  let roleLevel = 'Mid';
+  let roleLevel = 'Standard';
   let foundExplicit = false;
   let stripped = normalizedTitle;
 

@@ -151,13 +151,13 @@ export async function scrapeLinkedIn() {
           company,
           category: cat,
           subCategory: sub,
-          jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
+          jobType: isIntern ? 'INTERNSHIP' : null,
           experienceLevel: isIntern ? 'FRESHER' : null,
           experienceLabel: isIntern ? 'Internship' : null,
           roleLevel: isIntern ? 'Intern' : null,
           workplaceType: isRemote ? 'REMOTE' : (isHybrid ? 'HYBRID' : null),
           workplacePolicy: isRemote ? 'Remote' : (isHybrid ? 'Hybrid' : null),
-          timing: isIntern ? 'Internship' : 'Full Time',
+          timing: isIntern ? 'Internship' : null,
           location: loc,
           citySlug: /bengaluru|bangalore/i.test(loc) ? 'bengaluru' : (/delhi|noida|gurgaon|gurugram/i.test(loc) ? 'delhi-ncr' : (isRemote ? 'remote' : 'india')),
           salary: { label: null, minInr: null, maxInr: null },
@@ -238,6 +238,19 @@ async function enrichLinkedInDetails(jobs) {
               .replace(/\n+/g, '\n')
               .trim();
             job._jdText = rawBlock;
+            const empTypeMatch = html.match(/Employment\s*type[\s\S]{0,180}?<span[^>]*>\s*([^<]+?)\s*<\/span>/i);
+            const empTypeText = empTypeMatch ? empTypeMatch[1].trim() : '';
+            if (/\bInternship\s*(?:Type|Duration|Program)\s*:/i.test(rawBlock.slice(0, 800)) || /\bStipend\s*:/i.test(rawBlock.slice(0, 800)) || /\binternship\b/i.test(empTypeText)) {
+              job.jobType = 'INTERNSHIP';
+              job.timing = 'Internship';
+              job.experienceLevel = 'FRESHER';
+              job.experienceLabel = 'Internship';
+              job.roleLevel = 'Intern';
+            } else if (!job.timing && empTypeText) {
+              if (/full[- ]?time/i.test(empTypeText)) { job.jobType = 'FULL_TIME'; job.timing = 'Full Time'; }
+              else if (/contract/i.test(empTypeText)) { job.jobType = 'CONTRACT'; job.timing = 'Contract'; }
+              else if (/part[- ]?time/i.test(empTypeText)) { job.jobType = 'PART_TIME'; job.timing = 'Part Time'; }
+            }
             if (job.workplaceType !== 'REMOTE' && (
               /Location\s*:\s*Remote\b/i.test(rawBlock.slice(0, 600)) ||
               /Internship\s*Type\s*:[^\n]*\bRemote\b/i.test(rawBlock.slice(0, 600)) ||

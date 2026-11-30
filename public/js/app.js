@@ -862,9 +862,12 @@
     }
 
     if (factTeam) {
-      const timingStr = job.timing || (job.jobType === 'INTERNSHIP' ? 'Internship' : 'Full Time');
-      const countStr = job.openings && job.openings > 1 ? `${job.openings} openings` : '1 opening';
-      factTeam.textContent = `${timingStr} · ${countStr}`;
+      const timingStr = job.timing || (job.jobType === 'INTERNSHIP' ? 'Internship' : (job.jobType === 'FULL_TIME' ? 'Full Time' : 'See listing'));
+      if (job.openings && job.openings > 0) {
+        factTeam.textContent = `${timingStr} · ${job.openings} ${job.openings === 1 ? 'opening' : 'openings'}`;
+      } else {
+        factTeam.textContent = timingStr;
+      }
     }
 
     if (factElig) {

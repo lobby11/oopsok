@@ -72,7 +72,7 @@ export function normalizeDesignTitle(rawTitle) {
 }
 
 export function extractDesignSeniority(normalizedTitle) {
-  let roleLevel = 'Mid';
+  let roleLevel = 'Standard';
   let foundExplicit = false;
 
   for (const { level, regex } of DESIGN_SENIORITY_PATTERNS) {
