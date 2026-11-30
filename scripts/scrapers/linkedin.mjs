@@ -141,7 +141,8 @@ export async function scrapeLinkedIn() {
         }
         else continue;
 
-        const isRemote = q.fWt === '2' || /remote/i.test(loc) || /remote/i.test(title);
+        const isRemote = q.fWt === '2' || /\bremote\b/i.test(loc) || /\bremote\b/i.test(title);
+        const isHybrid = !isRemote && /\bhybrid\b/i.test(loc);
         const hash = crypto.createHash('md5').update(`li-${cleanUrl}`).digest('hex').slice(0, 12);
 
         jobs.push({
@@ -154,8 +155,8 @@ export async function scrapeLinkedIn() {
           experienceLevel: isIntern ? 'FRESHER' : null,
           experienceLabel: isIntern ? 'Internship' : null,
           roleLevel: isIntern ? 'Intern' : null,
-          workplaceType: isRemote ? 'REMOTE' : (/hybrid/i.test(loc) ? 'HYBRID' : 'ONSITE'),
-          workplacePolicy: isRemote ? 'Remote' : (/hybrid/i.test(loc) ? 'Hybrid' : 'In-Office'),
+          workplaceType: isRemote ? 'REMOTE' : (isHybrid ? 'HYBRID' : null),
+          workplacePolicy: isRemote ? 'Remote' : (isHybrid ? 'Hybrid' : null),
           timing: isIntern ? 'Internship' : 'Full Time',
           location: loc,
           citySlug: /bengaluru|bangalore/i.test(loc) ? 'bengaluru' : (/delhi|noida|gurgaon|gurugram/i.test(loc) ? 'delhi-ncr' : (isRemote ? 'remote' : 'india')),
@@ -226,15 +227,37 @@ async function enrichLinkedInDetails(jobs) {
           }
           const descMatch = html.match(/class="[^"]*show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
           if (descMatch) {
-            const jd = decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, ' '));
-            job._jdText = jd;
-            if (job.workplaceType !== 'REMOTE' && (/\bLocation\s*:\s*Remote\b/i.test(jd.slice(0, 500)) || /\(Remote\)/i.test(html.slice(0, 3000)) || /\b(100%\s*remote|fully\s*remote|work\s*from\s*home|remote\s*position|remote\s*role|remote\s*job|is\s*remote)\b/i.test(jd.slice(0, 600)))) {
+            const rawBlock = descMatch[1]
+              .replace(/<br\s*\/?>/gi, '\n')
+              .replace(/<\/(?:p|div|li|h\d|tr)>/gi, '\n')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/&amp;/g, '&')
+              .replace(/&#39;/g, "'")
+              .replace(/&quot;/g, '"')
+              .replace(/[ \t]+/g, ' ')
+              .replace(/\n+/g, '\n')
+              .trim();
+            job._jdText = rawBlock;
+            if (job.workplaceType !== 'REMOTE' && (
+              /Location\s*:\s*Remote\b/i.test(rawBlock.slice(0, 600)) ||
+              /Internship\s*Type\s*:[^\n]*\bRemote\b/i.test(rawBlock.slice(0, 600)) ||
+              /\(Remote\)/i.test(html.slice(0, 3500)) ||
+              /\b(100%\s*remote|fully\s*remote|work\s*from\s*home|remote\s*position|remote\s*role|remote\s*job|is\s*remote)\b/i.test(rawBlock.slice(0, 700))
+            )) {
               job.workplaceType = 'REMOTE';
               job.workplacePolicy = 'Remote';
-            }
-            if (job.workplaceType !== 'REMOTE' && job.workplaceType !== 'HYBRID' && /\bLocation\s*:\s*Hybrid\b/i.test(jd.slice(0, 500))) {
+            } else if (job.workplaceType !== 'REMOTE' && job.workplaceType !== 'HYBRID' && (
+              /Location\s*:\s*Hybrid\b/i.test(rawBlock.slice(0, 600)) ||
+              /\bhybrid\s*(?:work|mode|role|position)\b/i.test(rawBlock.slice(0, 700))
+            )) {
               job.workplaceType = 'HYBRID';
               job.workplacePolicy = 'Hybrid';
+            } else if (!job.workplaceType && (
+              /Location\s*:\s*(?:On-?site|In-?Office)\b/i.test(rawBlock.slice(0, 600)) ||
+              /\b(?:on-?site|in-?office)\s*(?:role|position|only|required)\b/i.test(rawBlock.slice(0, 700))
+            )) {
+              job.workplaceType = 'ONSITE';
+              job.workplacePolicy = 'In-Office';
             }
           }
         } catch (e) {}

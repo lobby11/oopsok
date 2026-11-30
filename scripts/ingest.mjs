@@ -360,9 +360,12 @@ export async function runIngestion() {
 
     // Extract explicit eligibility from JD text if not already set (never guess)
     if (!j.eligibility && jdText) {
+      const explicitElig = jdText.match(/(?:^|\n)\s*Eligibility\s*[:\-]\s*([^\n\r]{3,70})/i);
       const batchMatch = jdText.match(/\b(202[4-8])\s*(?:batch|graduates?|passouts?)\b/i);
-      const degMatch = jdText.match(/\b(b\.?tech|b\.?e\.?|m\.?tech|mca|bca|b\.?sc|bachelor'?s\s+degree|undergraduate\s+degree|master'?s\s+degree|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;]{0,40})\b/i);
-      if (batchMatch && degMatch) {
+      const degMatch = jdText.match(/\b(b\.?tech|b\.?e\.?|m\.?tech|mca|bca|b\.?sc|bachelor'?s\s+degree|undergraduate\s+degree|master'?s\s+degree|college\s+students?\s+only|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;\n]{0,40})\b/i);
+      if (explicitElig) {
+        j.eligibility = explicitElig[1].trim().replace(/\s+/g, ' ');
+      } else if (batchMatch && degMatch) {
         j.eligibility = `${degMatch[1]} · ${batchMatch[0]}`;
       } else if (batchMatch) {
         j.eligibility = `${batchMatch[0]} eligible`;

@@ -672,7 +672,7 @@
 
     // Clean Subtitle: ${company} · ${workplaceType: Remote/Hybrid/In-Office} · ${city if applicable}
     // STRICT USER DIRECTIVE: "dont mention salry iui n front apge and cna mentiuon deadline opportuntiy nmot wirte closes ssonn if closes today wirte only c,oses today name onsite/hybrid/rmewote city if applciable"
-    const modeStr = job.workplacePolicy || (job.workplaceType === 'REMOTE' ? 'Remote' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : 'Offline / In-Office'));
+    const modeStr = job.workplacePolicy || (job.workplaceType === 'REMOTE' ? 'Remote' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : (job.workplaceType === 'ONSITE' ? 'In-Office' : '')));
     
     // Clean city/location (e.g. Hyderabad, Bengaluru, Ghaziabad, New York)
     let locClean = '';
@@ -680,6 +680,7 @@
       const parts = job.location.split(/·|,/);
       locClean = parts[0].trim();
     }
+    const modeSnippet = modeStr ? `<span class="sep">·</span><span>${escapeHtml(modeStr)}</span>` : '';
     const locSnippet = locClean ? `<span class="sep">·</span><span>${escapeHtml(locClean)}</span>` : '';
 
     const isSaved = state.savedIds.has(job.id);
@@ -707,8 +708,7 @@
         </h2>
         <div class="card-job-subtitle">
           <span>${escapeHtml(job.company)}</span>
-          <span class="sep">·</span>
-          <span>${escapeHtml(modeStr)}</span>
+          ${modeSnippet}
           ${locSnippet}
         </div>
       </div>
@@ -850,7 +850,7 @@
     }
 
     if (factMode) {
-      const modePrefix = job.workplacePolicy || (job.workplaceType === 'REMOTE' ? 'ONLINE · Remote' : (job.workplaceType === 'HYBRID' ? 'HYBRID' : 'OFFLINE · In-Office'));
+      const modePrefix = job.workplacePolicy || (job.workplaceType === 'REMOTE' ? 'ONLINE · Remote' : (job.workplaceType === 'HYBRID' ? 'HYBRID' : (job.workplaceType === 'ONSITE' ? 'OFFLINE · In-Office' : 'See listing')));
       factMode.textContent = `${modePrefix} · ${job.location || 'India'}`;
     }
 
