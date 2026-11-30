@@ -857,8 +857,10 @@
     if (factExp) {
       const parts = [];
       if (job.roleLevel && job.roleLevel !== 'Standard') parts.push(job.roleLevel);
-      if (job.experienceLabel && job.experienceLabel !== job.roleLevel) parts.push(job.experienceLabel);
-      factExp.textContent = parts.length > 0 ? parts.join(' · ') : 'Not mentioned';
+      if (job.experienceLabel && job.experienceLabel !== job.roleLevel && !(job.roleLevel === 'Intern' && job.experienceLabel === 'Internship')) {
+        parts.push(job.experienceLabel);
+      }
+      factExp.textContent = parts.length > 0 ? parts.join(' · ') : 'See listing';
     }
 
     if (factTeam) {
@@ -961,7 +963,7 @@
     if (cardFactDeadline) cardFactDeadline.textContent = hasRealDeadline ? job.deadlineBadge.replace('CLOSES ', '') : 'Open';
     if (cardFactPrize) cardFactPrize.textContent = (factSalary && factSalary.textContent) || 'See listing';
     if (cardFactMode) cardFactMode.textContent = job.workplaceType === 'REMOTE' ? 'Online' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : 'Offline');
-    if (cardFactFee) cardFactFee.textContent = job.experienceLabel ? job.experienceLabel.replace(' exp', '') : ((job.roleLevel && job.roleLevel !== 'Standard') ? job.roleLevel : 'Not mentioned');
+    if (cardFactFee) cardFactFee.textContent = job.experienceLabel ? job.experienceLabel.replace(' exp', '') : ((job.roleLevel && job.roleLevel !== 'Standard') ? job.roleLevel : 'See listing');
 
     if (cardQr) {
       cardQr.innerHTML = generateSvgQrCode(job.applyUrl);
@@ -1463,7 +1465,7 @@
     const statusStr = hasRealDeadline ? job.deadlineBadge.replace('CLOSES ', '') : 'Open';
     const salStr = (job.salary && job.salary.label) ? job.salary.label : 'See listing';
     const modeStr = job.workplaceType === 'REMOTE' ? 'Online' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : 'Offline');
-    const expStr = job.experienceLabel ? job.experienceLabel.replace(' exp', '') : ((job.roleLevel && job.roleLevel !== 'Standard') ? job.roleLevel : 'Not mentioned');
+    const expStr = job.experienceLabel ? job.experienceLabel.replace(' exp', '') : ((job.roleLevel && job.roleLevel !== 'Standard') ? job.roleLevel : 'See listing');
 
     const drawFact = (x, y, w, h, label, val, isAccent) => {
       ctx.fillStyle = '#0B0A08';

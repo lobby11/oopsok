@@ -23,6 +23,7 @@ import { scrapeSimplify } from './scrapers/simplify.mjs';
 import { scrapeGoogleCareers } from './scrapers/google_careers.mjs';
 import { scrapeInternshala } from './scrapers/internshala.mjs';
 import { scrapeMaang } from './scrapers/maang.mjs';
+import { enrichLinkedInDetails } from './scrapers/linkedin.mjs';
 import { scrapeLinkedIn } from './scrapers/linkedin.mjs';
 import { scrapeYCombinator } from './scrapers/ycombinator.mjs';
 import { scrapeVcBoards } from './scrapers/vc_boards.mjs';
@@ -317,6 +318,16 @@ export async function runIngestion() {
 
   const finalJobs = Array.from(jobMap.values());
 
+  // Re-enrich preserved LinkedIn jobs that are missing extracted fields (up to 20 per run)
+  const liNeedsEnrich = finalJobs
+    .filter(j => j.platform === 'LinkedIn' && !j._jdText && (
+      !j.salary?.label || !j.experienceLabel || !j.eligibility || /^(be|me)$/i.test(j.eligibility || '') || !j.workplaceType
+    ))
+    .slice(0, 20);
+  if (liNeedsEnrich.length > 0) {
+    await enrichLinkedInDetails(liNeedsEnrich);
+  }
+
   // Normalize, badge, and cleanse all listings (Brabble Image 1 & Image 2 specs)
   const classifiedJobs = [];
   let jobIdx = 0;
@@ -333,14 +344,19 @@ export async function runIngestion() {
     j.company = j.company.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     if (!j.company || /^(company:?|undisclosed|unknown)$/i.test(j.company)) continue;
 
+    // Clean up any previously corrupted short eligibility tokens (e.g. "be" matched from English text)
+    if (j.eligibility && /^(be|me|is|in|or|to|an|it)$/i.test(j.eligibility.trim())) {
+      j.eligibility = null;
+    }
+
     // Extract explicit salary or unpaid status from JD text if structured field was empty (never guess)
     if ((!j.salary || !j.salary.label) && jdText) {
-      const stipendMatch = jdText.match(/(?:stipend|salary|compensation|ctc)\s*[:\-]\s*(?:up\s+to\s+)?((?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr|\$)?\s*\d[\d,]*(?:\.\d+)?)?(?:\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k))?(?:\s*\([^)]{2,30}\))?)/i);
-      const jdSal = jdText.match(/(?:up\s+to\s+)?(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?)?|\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?\s*(?:-|to|—)\s*\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?/i);
+      const stipendMatch = jdText.match(/(?:stipend|salary|compensation|ctc|pay)\s*[:\-]\s*(?:(?:performance[- ]based|fixed|monthly|competitive)[,\s]*)?(?:up\s+to\s+)?((?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\.\d+)?(?:\s*\/-)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr|\$)?\s*\d[\d,]*(?:\.\d+)?(?:\s*\/-)?)?(?:\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k))?(?:\s*\([^)]{2,35}\))?)/i);
+      const jdSal = jdText.match(/(?:up\s+to\s+)?(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?(?:\s*\/-)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?(?:\s*\/-)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?)?|\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?\s*(?:-|to|—)\s*\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?/i);
       if (stipendMatch) {
-        j.salary = { label: stipendMatch[1].trim(), minInr: null, maxInr: null };
+        j.salary = { label: stipendMatch[1].replace(/\/-$/, '').trim(), minInr: null, maxInr: null };
       } else if (jdSal) {
-        j.salary = { label: jdSal[0].trim(), minInr: null, maxInr: null };
+        j.salary = { label: jdSal[0].replace(/\/-$/, '').trim(), minInr: null, maxInr: null };
       } else if (/\b(unpaid\s+(?:internship|role|position)|no\s+stipend|without\s+stipend)\b/i.test(jdText)) {
         j.salary = { label: 'Unpaid', minInr: 0, maxInr: 0 };
       }
@@ -360,11 +376,12 @@ export async function runIngestion() {
 
     // Extract explicit eligibility from JD text if not already set (never guess)
     if (!j.eligibility && jdText) {
-      const explicitElig = jdText.match(/(?:^|\n)\s*Eligibility\s*[:\-]\s*([^\n\r]{3,70})/i);
+      const explicitElig = jdText.match(/(?:^|\n)\s*Eligibility\s*(?:[:\-]|\n+)\s*([^\n\r]{4,90})/i);
       const batchMatch = jdText.match(/\b(202[4-8])\s*(?:batch|graduates?|passouts?)\b/i);
-      const degMatch = jdText.match(/\b(b\.?tech|b\.?e\.?|m\.?tech|mca|bca|b\.?sc|bachelor'?s\s+degree|undergraduate\s+degree|master'?s\s+degree|college\s+students?\s+only|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;\n]{0,40})\b/i);
+      const caseSensitiveDeg = jdText.match(/\b(B\.?E\.?|M\.?E\.?|B\.?Tech|M\.?Tech|MCA|BCA|B\.?Sc|M\.?Sc|MBA|BBA|Ph\.?D)\b/);
+      const degMatch = caseSensitiveDeg || jdText.match(/\b(b\.?tech|m\.?tech|bachelor'?s\s+degree|undergraduate\s+degree|master'?s\s+degree|college\s+students?\s+only|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;\n]{0,40})\b/i);
       if (explicitElig) {
-        j.eligibility = explicitElig[1].trim().replace(/\s+/g, ' ');
+        j.eligibility = explicitElig[1].trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, '');
       } else if (batchMatch && degMatch) {
         j.eligibility = `${degMatch[1]} · ${batchMatch[0]}`;
       } else if (batchMatch) {
@@ -441,9 +458,16 @@ export async function runIngestion() {
 
     // Extract explicit experience from JD text if not already set (never guess)
     if (!j.experienceLabel && jdText) {
-      const expRange = jdText.match(/(\d+)\s*(?:-|to|–)\s*(\d+)\s*(?:years?|yrs?)\s+(?:of\s+)?(?:relevant\s+|work\s+|practical\s+)?experience/i);
-      const expMin = jdText.match(/(\d+)\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:relevant\s+|work\s+|practical\s+)?experience/i);
-      if (expRange) {
+      const expRangeHeader = jdText.match(/(?:Experience|Exp\.?|Number\s+of\s+years)\s*(?:[:\-]|\n+)\s*(?:minimum\s+|min\.?\s+|at\s+least\s+)?(\d{1,2})\s*(?:-|to|–|—)\s*(\d{1,2})\s*(?:years?|yrs?)?/i);
+      const expMinHeader = jdText.match(/(?:Experience|Exp\.?)\s*(?:[:\-]|\n+)\s*(?:minimum\s+|min\.?\s+|at\s+least\s+)?(\d{1,2})\s*\+?\s*(?:years?|yrs?)/i);
+      const expRange = jdText.match(/(\d{1,2})\s*(?:-|to|–|—)\s*(\d{1,2})\s*(?:years?|yrs?)\s+(?:of\s+|in\s+)?(?:[\w\s]{0,25}?)(?:experience|technology\s+industry|product|software|data|design)/i);
+      const expMin = jdText.match(/(?:at\s+least|minimum|min\.?)\s+(\d{1,2})\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+)?(?:[\w\s]{0,25}?)(?:experience|product|software|data|design)/i)
+        || jdText.match(/(\d{1,2})\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:relevant\s+|work\s+|practical\s+|hands-on\s+)?experience/i);
+      if (expRangeHeader) {
+        j.experienceLabel = `${expRangeHeader[1]}-${expRangeHeader[2]} yrs`;
+      } else if (expMinHeader) {
+        j.experienceLabel = `${expMinHeader[1]}+ yrs`;
+      } else if (expRange) {
         j.experienceLabel = `${expRange[1]}-${expRange[2]} yrs`;
       } else if (expMin) {
         j.experienceLabel = `${expMin[1]}+ yrs`;

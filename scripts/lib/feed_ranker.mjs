@@ -136,7 +136,9 @@ const TOP_CAREER_PLATFORMS = new Set([
   'Lever',
   'Ashby',
   'Simplify',
-  'Y Combinator'
+  'Y Combinator',
+  'Unstop',
+  'Hasjob'
 ]);
 
 const TOP_COMPANIES = new Set([
@@ -276,11 +278,7 @@ export function rankAndInterleaveJobs(jobs) {
     (buckets[tier] || buckets[4]).push(job);
   }
 
-  const sortedFreshTop = [...buckets[0]].sort((a, b) => {
-    const postA = new Date(a.postedAt || a.firstSeenAt || 0).getTime();
-    const postB = new Date(b.postedAt || b.firstSeenAt || 0).getTime();
-    return postB - postA;
-  });
+  const sortedFreshTop = interleaveBucket([...buckets[0]]);
 
   return [
     ...sortedFreshTop,

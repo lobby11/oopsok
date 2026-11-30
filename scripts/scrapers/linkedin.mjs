@@ -180,8 +180,8 @@ export async function scrapeLinkedIn() {
   return jobs;
 }
 
-async function enrichLinkedInDetails(jobs) {
-  const BATCH_SIZE = 3;
+export async function enrichLinkedInDetails(jobs) {
+  const BATCH_SIZE = 2;
   for (let i = 0; i < jobs.length; i += BATCH_SIZE) {
     const batch = jobs.slice(i, i + BATCH_SIZE);
     await Promise.allSettled(
@@ -191,13 +191,13 @@ async function enrichLinkedInDetails(jobs) {
         try {
           let res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-            signal: AbortSignal.timeout(6000)
+            signal: AbortSignal.timeout(7000)
           });
           if (res.status === 429) {
-            await new Promise(r => setTimeout(r, 1200));
+            await new Promise(r => setTimeout(r, 1800));
             res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`, {
               headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-              signal: AbortSignal.timeout(6000)
+              signal: AbortSignal.timeout(7000)
             });
           }
           if (!res.ok) return;
@@ -251,6 +251,11 @@ async function enrichLinkedInDetails(jobs) {
               else if (/contract/i.test(empTypeText)) { job.jobType = 'CONTRACT'; job.timing = 'Contract'; }
               else if (/part[- ]?time/i.test(empTypeText)) { job.jobType = 'PART_TIME'; job.timing = 'Part Time'; }
             }
+            const openMatch = rawBlock.match(/(?:No\.?\s*of\s*Positions?|Number\s*of\s*(?:Positions?|Openings?)|Openings?|Vacancies)\s*[:\-]\s*(\d{1,3})\b/i);
+            if (openMatch) {
+              const cnt = parseInt(openMatch[1], 10);
+              if (cnt >= 1 && cnt <= 200) job.openings = cnt;
+            }
             if (job.workplaceType !== 'REMOTE' && (
               /Location\s*:\s*Remote\b/i.test(rawBlock.slice(0, 600)) ||
               /Internship\s*Type\s*:[^\n]*\bRemote\b/i.test(rawBlock.slice(0, 600)) ||
@@ -277,7 +282,7 @@ async function enrichLinkedInDetails(jobs) {
       })
     );
     if (i + BATCH_SIZE < jobs.length) {
-      await new Promise(r => setTimeout(r, 250));
+      await new Promise(r => setTimeout(r, 600));
     }
   }
 }
