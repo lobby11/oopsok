@@ -180,7 +180,7 @@ export async function scrapeLinkedIn() {
 }
 
 async function enrichLinkedInDetails(jobs) {
-  const BATCH_SIZE = 6;
+  const BATCH_SIZE = 3;
   for (let i = 0; i < jobs.length; i += BATCH_SIZE) {
     const batch = jobs.slice(i, i + BATCH_SIZE);
     await Promise.allSettled(
@@ -228,5 +228,8 @@ async function enrichLinkedInDetails(jobs) {
         } catch (e) {}
       })
     );
+    if (i + BATCH_SIZE < jobs.length) {
+      await new Promise(r => setTimeout(r, 250));
+    }
   }
 }
