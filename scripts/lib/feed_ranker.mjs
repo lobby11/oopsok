@@ -276,8 +276,14 @@ export function rankAndInterleaveJobs(jobs) {
     (buckets[tier] || buckets[4]).push(job);
   }
 
+  const sortedFreshTop = [...buckets[0]].sort((a, b) => {
+    const postA = new Date(a.postedAt || a.firstSeenAt || 0).getTime();
+    const postB = new Date(b.postedAt || b.firstSeenAt || 0).getTime();
+    return postB - postA;
+  });
+
   return [
-    ...interleaveBucket(buckets[0]),
+    ...sortedFreshTop,
     ...interleaveTierJobs(buckets[1]),
     ...interleaveTierJobs(buckets[2]),
     ...interleaveTierJobs(buckets[3]),

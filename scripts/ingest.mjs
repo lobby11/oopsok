@@ -335,8 +335,11 @@ export async function runIngestion() {
 
     // Extract explicit salary or unpaid status from JD text if structured field was empty (never guess)
     if ((!j.salary || !j.salary.label) && jdText) {
-      const jdSal = jdText.match(/(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?)?|\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?\s*(?:-|to|—)\s*\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?/i);
-      if (jdSal) {
+      const stipendMatch = jdText.match(/(?:stipend|salary|compensation|ctc)\s*[:\-]\s*(?:up\s+to\s+)?((?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr|\$)?\s*\d[\d,]*(?:\.\d+)?)?(?:\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k))?(?:\s*\([^)]{2,30}\))?)/i);
+      const jdSal = jdText.match(/(?:up\s+to\s+)?(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?(?:\s*(?:-|to|–)\s*(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/?\s*(?:month|mo|annum|year|yr)|lpa|lakhs?|l|k\/mo|k)?)?|\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?\s*(?:-|to|—)\s*\$\s*\d{2,3}(?:,\d{3}|\.\d+k)?/i);
+      if (stipendMatch) {
+        j.salary = { label: stipendMatch[1].trim(), minInr: null, maxInr: null };
+      } else if (jdSal) {
         j.salary = { label: jdSal[0].trim(), minInr: null, maxInr: null };
       } else if (/\b(unpaid\s+(?:internship|role|position)|no\s+stipend|without\s+stipend)\b/i.test(jdText)) {
         j.salary = { label: 'Unpaid', minInr: 0, maxInr: 0 };

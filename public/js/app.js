@@ -18,6 +18,7 @@
     activeStacks: new Set(),
     savedIds: new Set(),
     appliedIds: new Set(),
+    trackerSnapshots: {},
     selectedJob: null,
     displayLimit: 36,
     stats: {
@@ -50,6 +51,7 @@
   // Resilient Local Persistence (localStorage + IndexedDB dual-write)
   const LS_SAVED_KEY = 'oopsok_saved_ids_v1';
   const LS_APPLIED_KEY = 'oopsok_applied_ids_v1';
+  const LS_SNAPSHOTS_KEY = 'oopsok_tracker_snapshots_v1';
 
   function openTrackerDb() {
     return new Promise((resolve) => {
@@ -96,12 +98,18 @@
       if (Array.isArray(s)) state.savedIds = new Set(s);
       const a = JSON.parse(localStorage.getItem(LS_APPLIED_KEY) || '[]');
       if (Array.isArray(a)) state.appliedIds = new Set(a);
+      const snap = JSON.parse(localStorage.getItem(LS_SNAPSHOTS_KEY) || '{}');
+      if (snap && typeof snap === 'object') state.trackerSnapshots = snap;
     } catch (e) {}
     updateSavedPillCount();
   }
 
   async function hydrateTrackerFromIdb() {
-    const [idbSaved, idbApplied] = await Promise.all([idbGet(LS_SAVED_KEY), idbGet(LS_APPLIED_KEY)]);
+    const [idbSaved, idbApplied, idbSnap] = await Promise.all([
+      idbGet(LS_SAVED_KEY),
+      idbGet(LS_APPLIED_KEY),
+      idbGet(LS_SNAPSHOTS_KEY)
+    ]);
     let changed = false;
     if (Array.isArray(idbSaved) && idbSaved.length > state.savedIds.size) {
       idbSaved.forEach(id => state.savedIds.add(id));
@@ -111,11 +119,21 @@
       idbApplied.forEach(id => state.appliedIds.add(id));
       changed = true;
     }
+    if (idbSnap && typeof idbSnap === 'object') {
+      state.trackerSnapshots = { ...idbSnap, ...state.trackerSnapshots };
+    }
     if (changed) {
       persistTracker();
       applyFilters();
     } else if (state.savedIds.size > 0 || state.appliedIds.size > 0) {
       persistTracker();
+    }
+  }
+
+  function snapshotTrackedJob(jobId) {
+    const job = state.allJobs.find(j => j.id === jobId);
+    if (job) {
+      state.trackerSnapshots[jobId] = { ...job };
     }
   }
 
@@ -125,9 +143,11 @@
     try {
       localStorage.setItem(LS_SAVED_KEY, JSON.stringify(savedArr));
       localStorage.setItem(LS_APPLIED_KEY, JSON.stringify(appliedArr));
+      localStorage.setItem(LS_SNAPSHOTS_KEY, JSON.stringify(state.trackerSnapshots));
     } catch (e) {}
     idbSet(LS_SAVED_KEY, savedArr);
     idbSet(LS_APPLIED_KEY, appliedArr);
+    idbSet(LS_SNAPSHOTS_KEY, state.trackerSnapshots);
     updateSavedPillCount();
   }
 
@@ -146,10 +166,12 @@
     if (!jobId) return;
     if (state.savedIds.has(jobId)) {
       state.savedIds.delete(jobId);
+      if (!state.appliedIds.has(jobId)) delete state.trackerSnapshots[jobId];
       showToast('Removed from Saved');
     } else {
       state.savedIds.add(jobId);
-      showToast('Saved locally (persists across refreshes)');
+      snapshotTrackedJob(jobId);
+      showToast('Saved locally (kept even if role closes)');
     }
     persistTracker();
     if (state.activeFilters.has('saved')) applyFilters();
@@ -160,10 +182,12 @@
     if (!jobId) return;
     if (state.appliedIds.has(jobId)) {
       state.appliedIds.delete(jobId);
+      if (!state.savedIds.has(jobId)) delete state.trackerSnapshots[jobId];
       showToast('Unmarked as Applied');
     } else {
       state.appliedIds.add(jobId);
-      showToast('Marked as Applied');
+      snapshotTrackedJob(jobId);
+      showToast('Marked as Applied (kept in Applied tab)');
     }
     persistTracker();
     applyFilters();
@@ -432,7 +456,19 @@
     const wantsInternship = filters.has('internship');
     const wantsFulltime = filters.has('fulltime');
 
-    state.filteredJobs = state.allJobs.filter(job => {
+    // Include closed/expired saved or applied snapshots when viewing Saved or Applied tabs
+    let sourcePool = state.allJobs;
+    if (filters.has('saved') || filters.has('applied')) {
+      const liveIds = new Set(state.allJobs.map(j => j.id));
+      const archived = Object.values(state.trackerSnapshots || {})
+        .filter(j => j && !liveIds.has(j.id))
+        .map(j => ({ ...j, _isClosedArchive: true, deadlineBadge: 'CLOSED' }));
+      if (archived.length > 0) {
+        sourcePool = [...state.allJobs, ...archived];
+      }
+    }
+
+    state.filteredJobs = sourcePool.filter(job => {
       // 1. Category Filter (supports multi-category secondaryCategories e.g. ML_AI-adjacent SWE/PM)
       if (cat === 'INTERNSHIPS') {
         if (job.jobType !== 'INTERNSHIP') return false;
@@ -621,10 +657,13 @@
     card.className = 'job-card brabble-card';
     card.setAttribute('data-id', job.id);
 
-    // Single simple badge: exact deadline if available, otherwise 'CLOSING SOON' (no left/right split)
+    // Single simple badge: exact deadline if available, 'CLOSED' for archived tracker items, otherwise 'CLOSING SOON'
     let statusClass = 'closing-soon';
     let badgeText = 'CLOSING SOON';
-    if (job.deadline && job.deadlineBadge) {
+    if (job._isClosedArchive) {
+      badgeText = 'CLOSED';
+      statusClass = 'last-call';
+    } else if (job.deadline && job.deadlineBadge) {
       badgeText = job.deadlineBadge;
       if (badgeText.includes('TODAY') || badgeText.includes('1 DAY') || /\b[1-4]\s*DAYS?\b/i.test(badgeText)) {
         statusClass = 'last-call';
@@ -749,7 +788,7 @@
   // FULLPAGE OPPORTUNITY VIEW (EXACT BRABBLE IMAGE 2 REPRODUCTION)
   // ==========================================================================
   function openOpportunityFullPage(jobId) {
-    const job = state.allJobs.find(j => j.id === jobId);
+    const job = state.allJobs.find(j => j.id === jobId) || (state.trackerSnapshots && state.trackerSnapshots[jobId]);
     if (!job) return;
     state.selectedJob = job;
 
