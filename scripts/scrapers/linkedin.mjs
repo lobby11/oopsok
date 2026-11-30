@@ -188,12 +188,24 @@ async function enrichLinkedInDetails(jobs) {
         const idMatch = job.applyUrl.match(/-(\d+)(?:\/|$)/);
         if (!idMatch) return;
         try {
-          const res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`, {
+          let res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
             signal: AbortSignal.timeout(6000)
           });
+          if (res.status === 429) {
+            await new Promise(r => setTimeout(r, 1200));
+            res = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`, {
+              headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+              signal: AbortSignal.timeout(6000)
+            });
+          }
           if (!res.ok) return;
           const html = await res.text();
+          const criteriaMatches = [...html.matchAll(/class="[^"]*description__job-criteria-text[^"]*"[^>]*>([\s\S]*?)<\/span>/gi)]
+            .map(m => decodeHtmlEntities(m[1].replace(/<[^>]+>/g, '')));
+          if (!job.roleLevel && criteriaMatches[0] && !/not applicable/i.test(criteriaMatches[0])) {
+            job.roleLevel = criteriaMatches[0];
+          }
           const salMatch = html.match(/class="[^"]*(?:compensation__salary|salary)[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
           if (salMatch) {
             const salText = decodeHtmlEntities(salMatch[1].replace(/<[^>]+>/g, ''));

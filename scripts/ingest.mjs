@@ -328,8 +328,8 @@ export async function runIngestion() {
     delete j.descriptionSummary;
     delete j.secondaryCategories;
 
-    // Decode any stray HTML entities in title/company
-    j.title = j.title.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+    // Decode any stray HTML entities in title/company and strip trailing punctuation
+    j.title = j.title.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').replace(/[,;:\-–|]+$/, '').trim();
     j.company = j.company.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     if (!j.company || /^(company:?|undisclosed|unknown)$/i.test(j.company)) continue;
 
@@ -361,7 +361,7 @@ export async function runIngestion() {
     // Extract explicit eligibility from JD text if not already set (never guess)
     if (!j.eligibility && jdText) {
       const batchMatch = jdText.match(/\b(202[4-8])\s*(?:batch|graduates?|passouts?)\b/i);
-      const degMatch = jdText.match(/\b(b\.?tech|b\.?e\.?|m\.?tech|mca|bca|b\.?sc|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;]{0,40})\b/i);
+      const degMatch = jdText.match(/\b(b\.?tech|b\.?e\.?|m\.?tech|mca|bca|b\.?sc|bachelor'?s\s+degree|undergraduate\s+degree|master'?s\s+degree|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;]{0,40})\b/i);
       if (batchMatch && degMatch) {
         j.eligibility = `${degMatch[1]} · ${batchMatch[0]}`;
       } else if (batchMatch) {
