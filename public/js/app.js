@@ -43,6 +43,7 @@
     toast: document.getElementById('toast-msg'),
     statTotal: document.getElementById('stat-total'),
     statWeekly: document.getElementById('stat-weekly'),
+    statAlltime: document.getElementById('stat-alltime'),
     headerLiveCount: document.getElementById('header-live-count')
   };
 
@@ -321,6 +322,7 @@
 
     state.allJobs = jobs;
     state.stats.total = typeof data.total === 'number' ? data.total : jobs.length;
+    state.stats.allTime = Math.max(state.stats.total, Number(data.totalSeen || data.allTimeTotal || 0));
     state.stats.sourcesCount = data.sources?.length || state.stats.sourcesCount || 7;
 
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -396,6 +398,7 @@
   function updateStats() {
     if (el.statTotal) el.statTotal.textContent = state.stats.total.toLocaleString();
     if (el.statWeekly) el.statWeekly.textContent = state.stats.weekly.toLocaleString();
+    if (el.statAlltime) el.statAlltime.textContent = (state.stats.allTime || state.stats.total).toLocaleString();
     if (el.headerLiveCount) {
       el.headerLiveCount.textContent = `LIVE · ${state.stats.total.toLocaleString()} OPEN`;
     }
@@ -465,7 +468,7 @@
       }
 
       // 5. Job Type, Deadline, Freshness, Salary & Local Tracker Filters
-      if (wantsInternship && job.jobType !== 'INTERNSHIP' && job.roleLevel !== 'Intern') return false;
+      if (wantsInternship && job.jobType !== 'INTERNSHIP' && job.roleLevel !== 'Intern' && !/\bintern(ship)?\b/i.test(job.title || '')) return false;
       if (wantsFulltime && job.jobType !== 'FULL_TIME') return false;
       if (filters.has('deadline') && !job.deadline) return false;
       if (filters.has('has-salary') && !(job.salary && job.salary.label)) return false;

@@ -3,7 +3,6 @@
  * Fetches real, verified Indian tech startup listings from Hasjob (HasGeek) Atom feed
  */
 
-import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
 export async function scrapeHasjob() {
@@ -11,8 +10,11 @@ export async function scrapeHasjob() {
 
   try {
     const url = 'https://hasjob.co/feed';
-    const cmd = `curl.exe -k -s -L -H "User-Agent: Mozilla/5.0" "${url}"`;
-    const xml = execSync(cmd, { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024, timeout: 12000 });
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(20000)
+    });
+    const xml = res.ok ? await res.text() : '';
     if (!xml || !xml.includes('<feed')) return jobs;
 
     const entryRegex = /<entry>([\s\S]*?)<\/entry>/g;

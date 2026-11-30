@@ -3,7 +3,6 @@
  * Fetches active Summer Internships + New Grad Positions across Software Eng, AI/ML, Product, and Design.
  */
 
-import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
 const FEEDS = [
@@ -44,10 +43,12 @@ export async function scrapeSimplify() {
 
   for (const feed of FEEDS) {
     try {
-      const cmd = `curl.exe -k -s -L -H "User-Agent: Mozilla/5.0" "${feed.url}"`;
-      const raw = execSync(cmd, { encoding: 'utf-8', maxBuffer: 30 * 1024 * 1024, timeout: 30000 });
-      if (!raw || !raw.trim().startsWith('[')) continue;
-      const list = JSON.parse(raw);
+      const res = await fetch(feed.url, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(30000)
+      });
+      if (!res.ok) continue;
+      const list = await res.json();
       if (!Array.isArray(list)) continue;
 
       const active = list

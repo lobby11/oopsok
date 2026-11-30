@@ -12,20 +12,28 @@ import { classifyDesignJob } from '../lib/design_classifier.mjs';
 import { classifyMlAiJob } from '../lib/ml_ai_classifier.mjs';
 
 const LINKEDIN_QUERIES = [
-  // ML & AI (Last 1 hour — dedicated queries so ML/AI is rich)
+  // Software Engineering (All key SWE terms — Last 1 hour)
+  { keywords: '"software engineer"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"software developer"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"backend engineer" OR "backend developer"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"frontend engineer" OR "frontend developer"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"full stack" OR "fullstack"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"devops" OR "sre" OR "cloud engineer"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"mobile developer" OR "android" OR "ios"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: '"qa engineer" OR "test automation"', location: 'India', expFilter: '', isIntern: false },
+  { keywords: 'software engineer intern', location: 'India', expFilter: '1,2', isIntern: true },
+  // Remote India SWE / AI (explicitly tagged Remote on LinkedIn)
+  { keywords: 'software engineer OR ai engineer', location: 'India', expFilter: '', fWt: '2', isIntern: false },
+  // ML & AI (Last 1 hour)
   { keywords: '"machine learning engineer" OR "ml engineer"', location: 'India', expFilter: '', isIntern: false },
   { keywords: '"ai engineer" OR "generative ai" OR "llm"', location: 'India', expFilter: '', isIntern: false },
   { keywords: '"data scientist"', location: 'India', expFilter: '', isIntern: false },
   { keywords: '"machine learning intern" OR "ai intern" OR "data science intern"', location: 'India', expFilter: '1,2', isIntern: true },
-  // Product Management (Last 1 hour)
+  // Product Management & UI/UX Design (Last 1 hour)
   { keywords: '"product manager"', location: 'India', expFilter: '', isIntern: false },
   { keywords: '"associate product manager" OR "product analyst"', location: 'India', expFilter: '1,2', isIntern: false },
   { keywords: 'product management intern', location: 'India', expFilter: '1,2', isIntern: true },
-  // UI/UX Design (Last 1 hour)
   { keywords: '"ui ux designer" OR "product designer"', location: 'India', expFilter: '', isIntern: false },
-  // Software Engineering & Interns (Last 1 hour)
-  { keywords: 'software engineer', location: 'India', expFilter: '', isIntern: false },
-  { keywords: 'software engineer intern', location: 'India', expFilter: '1,2', isIntern: true },
   // Indian Unicorns & MAANG India (Last 1 hour)
   { keywords: 'Flipkart OR Swiggy OR Zomato OR Zepto OR PhonePe OR Razorpay OR CRED', location: 'India', expFilter: '', isIntern: false },
   { keywords: 'Microsoft OR Meta OR Apple OR Amazon OR Google', location: 'India', expFilter: '', isIntern: false }
@@ -59,6 +67,7 @@ export async function scrapeLinkedIn() {
         start: '0'
       });
       if (q.expFilter) params.set('f_E', q.expFilter);
+      if (q.fWt) params.set('f_WT', q.fWt);
       const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
@@ -132,7 +141,7 @@ export async function scrapeLinkedIn() {
         }
         else continue;
 
-        const isRemote = /remote/i.test(loc);
+        const isRemote = q.fWt === '2' || /remote/i.test(loc) || /remote/i.test(title);
         const hash = crypto.createHash('md5').update(`li-${cleanUrl}`).digest('hex').slice(0, 12);
 
         jobs.push({
@@ -194,7 +203,12 @@ async function enrichLinkedInDetails(jobs) {
           }
           const descMatch = html.match(/class="[^"]*show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
           if (descMatch) {
-            job._jdText = decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, ' '));
+            const jd = decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, ' '));
+            job._jdText = jd;
+            if (job.workplaceType !== 'REMOTE' && /\b(100%\s*remote|fully\s*remote|work\s*from\s*home|remote\s*position|remote\s*role|remote\s*job|is\s*remote)\b/i.test(jd.slice(0, 600))) {
+              job.workplaceType = 'REMOTE';
+              job.workplacePolicy = 'Remote';
+            }
           }
         } catch (e) {}
       })

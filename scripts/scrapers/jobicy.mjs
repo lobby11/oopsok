@@ -3,19 +3,19 @@
  * Fetches verified live developer jobs via Jobicy public API
  */
 
-import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
 export async function scrapeJobicy() {
   const jobs = [];
 
   try {
-    const url = 'https://jobicy.com/api/v2/remote-jobs?count=25&tag=dev';
-    const cmd = `curl.exe -k -s -L -H "User-Agent: Mozilla/5.0" "${url}"`;
-    const raw = execSync(cmd, { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024, timeout: 12000 });
-    if (!raw || raw.startsWith('Request to GET')) return jobs;
-
-    const data = JSON.parse(raw);
+    const url = 'https://jobicy.com/api/v2/remote-jobs?count=50&tag=dev';
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!res.ok) return jobs;
+    const data = await res.json();
     const items = data.jobs || [];
 
     for (const item of items) {

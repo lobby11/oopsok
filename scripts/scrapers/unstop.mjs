@@ -4,7 +4,6 @@
  * real employer posting timestamps, and strict filtering of closed/expired postings.
  */
 
-import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
 export async function scrapeUnstop() {
@@ -33,11 +32,15 @@ export async function scrapeUnstop() {
     const url = `https://unstop.com/api/public/opportunity/search-result?opportunity=${oppType}&${q.query}`;
 
     try {
-      const cmd = `curl.exe -k -s -L -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" -H "Accept: application/json" "${url}"`;
-      const raw = execSync(cmd, { encoding: 'utf-8', maxBuffer: 15 * 1024 * 1024, timeout: 14000 });
-      if (!raw || raw.startsWith('Request to GET')) continue;
-
-      const data = JSON.parse(raw);
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Accept: 'application/json'
+        },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
       const items = data.data?.data || [];
 
       for (const item of items) {

@@ -3,7 +3,6 @@
  * Fetches genuine, live tech opportunities from verified Greenhouse boards
  */
 
-import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
 const TARGET_BOARDS = [
@@ -32,11 +31,12 @@ export async function scrapeGreenhouse() {
   for (const target of TARGET_BOARDS) {
     try {
       const url = `https://boards-api.greenhouse.io/v1/boards/${target.board}/jobs?content=true`;
-      const cmd = `curl.exe -k -s -L -H "User-Agent: Mozilla/5.0" "${url}"`;
-      const raw = execSync(cmd, { encoding: 'utf-8', maxBuffer: 15 * 1024 * 1024, timeout: 12000 });
-      if (!raw || raw.startsWith('Request to GET')) continue;
-
-      const data = JSON.parse(raw);
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
       if (!data.jobs || !Array.isArray(data.jobs)) continue;
 
       for (const item of data.jobs) {

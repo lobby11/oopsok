@@ -224,22 +224,44 @@ export async function runIngestion() {
     }
   });
 
-  // Merge previously active incremental-window listings (12h/1h remote boards + recent 48h LinkedIn) so all stay in jobs.json / Supabase
-  const INCREMENTAL_PLATFORMS = new Set(['WeWorkRemotely', 'Himalayas', 'WorkingNomads']);
-  const LINKEDIN_KEEP_MS = 48 * 60 * 60 * 1000;
-  const keepIfIncrementalOrRecentLinkedIn = (j) => {
-    if (INCREMENTAL_PLATFORMS.has(j.platform)) return true;
+  // Preserve active (non-expired) listings for incremental sources AND any scraper that returned 0 due to transient network error
+  const INCREMENTAL_PLATFORMS = new Set(['WeWorkRemotely', 'Himalayas', 'WorkingNomads', 'LinkedIn']);
+  const failedOrEmptyPlatforms = new Set();
+  const scraperPlatformMap = {
+    'simplify-early': ['Company ATS'],
+    'google-careers': ['Google Careers'],
+    'maang-careers': ['Amazon Jobs', 'Netflix Careers', 'MAANG Careers'],
+    'ycombinator-jobs': ['Y Combinator'],
+    'vc-boards': ['VC Boards'],
+    'internshala-portal': ['Internshala'],
+    'unstop-portal': ['Unstop'],
+    'ashby-direct': ['Ashby'],
+    'greenhouse-direct': ['Greenhouse'],
+    'lever-direct': ['Lever'],
+    'hasjob-portal': ['Hasjob'],
+    'jobicy-remote': ['Jobicy'],
+    'remote-global': ['Remotive', 'RemoteOK']
+  };
+  sourcesHealth.forEach((h) => {
+    if (h.listings === 0 && scraperPlatformMap[h.id]) {
+      scraperPlatformMap[h.id].forEach(p => failedOrEmptyPlatforms.add(p));
+    }
+  });
+
+  const LINKEDIN_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+  const shouldPreserveOldJob = (j) => {
+    if (failedOrEmptyPlatforms.has(j.platform)) return true;
     if (j.platform === 'LinkedIn') {
       const ts = new Date(j.postedAt || j.firstSeenAt || 0).getTime();
       return !isNaN(ts) && (Date.now() - ts) <= LINKEDIN_KEEP_MS;
     }
-    return false;
+    return INCREMENTAL_PLATFORMS.has(j.platform);
   };
   let prevIncrementalLoaded = false;
   if (fs.existsSync(DATA_PATH)) {
     try {
       const prevSnap = JSON.parse(fs.readFileSync(DATA_PATH, 'utf-8'));
-      const prevIncremental = (prevSnap.jobs || []).filter(keepIfIncrementalOrRecentLinkedIn);
+      const prevIncremental = (prevSnap.jobs || []).filter(shouldPreserveOldJob);
       scrapedJobs.push(...prevIncremental);
       prevIncrementalLoaded = true;
     } catch (e) {}
@@ -248,7 +270,7 @@ export async function runIngestion() {
     try {
       const remoteJobs = await fetchActiveJobsFromSupabase();
       if (Array.isArray(remoteJobs)) {
-        scrapedJobs.push(...remoteJobs.filter(keepIfIncrementalOrRecentLinkedIn));
+        scrapedJobs.push(...remoteJobs.filter(shouldPreserveOldJob));
       }
     } catch (e) {}
   }
@@ -330,6 +352,19 @@ export async function runIngestion() {
           j.deadline = new Date(parsedMs).toISOString();
           j.deadlineText = new Date(parsedMs).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
         }
+      }
+    }
+
+    // Extract explicit eligibility from JD text if not already set (never guess)
+    if (!j.eligibility && jdText) {
+      const batchMatch = jdText.match(/\b(202[4-8])\s*(?:batch|graduates?|passouts?)\b/i);
+      const degMatch = jdText.match(/\b(b\.?tech|b\.?e\.?|m\.?tech|mca|bca|b\.?sc|computer science|pursuing\s+(?:a\s+)?(?:bachelor|master|degree)[^\.,;]{0,40})\b/i);
+      if (batchMatch && degMatch) {
+        j.eligibility = `${degMatch[1]} · ${batchMatch[0]}`;
+      } else if (batchMatch) {
+        j.eligibility = `${batchMatch[0]} eligible`;
+      } else if (degMatch) {
+        j.eligibility = degMatch[1];
       }
     }
 
@@ -486,11 +521,19 @@ export async function runIngestion() {
     }
   }
 
+  let totalSeen = finalJobs.length;
+  try {
+    if (fs.existsSync(LEDGER_PATH)) {
+      totalSeen = Math.max(finalJobs.length, Object.keys(JSON.parse(fs.readFileSync(LEDGER_PATH, 'utf-8'))).length);
+    }
+  } catch (e) {}
+
   // Build Snapshot
   const snapshot = {
     refreshedAt: new Date().toISOString(),
     origin: 'live',
     total: finalJobs.length,
+    totalSeen,
     breakdown: {
       engineering: engineeringCount,
       product: productCount,

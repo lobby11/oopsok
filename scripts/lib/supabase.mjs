@@ -134,16 +134,20 @@ export async function upsertJobsToSupabase(jobs) {
     }
 
     const staleIds = existingIds.filter(id => !activeIds.has(id));
-    for (let i = 0; i < staleIds.length; i += 100) {
-      const slice = staleIds.slice(i, i + 100).map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
-      await fetch(`${url}/rest/v1/jobs?id=in.(${encodeURIComponent(slice)})`, {
-        method: 'DELETE',
-        headers: buildHeaders(secretKey, { Prefer: 'return=minimal' }),
-        signal: AbortSignal.timeout(15000)
-      }).catch(() => {});
-    }
-    if (staleIds.length > 0) {
-      console.log(`🧹 [Supabase] Pruned ${staleIds.length} stale/irrelevant rows.`);
+    if (existingIds.length > 500 && jobs.length < existingIds.length * 0.5) {
+      console.warn(`⚠️ [Supabase] Safety guard: skipping stale deletion (${jobs.length} incoming vs ${existingIds.length} existing).`);
+    } else {
+      for (let i = 0; i < staleIds.length; i += 100) {
+        const slice = staleIds.slice(i, i + 100).map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+        await fetch(`${url}/rest/v1/jobs?id=in.(${encodeURIComponent(slice)})`, {
+          method: 'DELETE',
+          headers: buildHeaders(secretKey, { Prefer: 'return=minimal' }),
+          signal: AbortSignal.timeout(15000)
+        }).catch(() => {});
+      }
+      if (staleIds.length > 0) {
+        console.log(`🧹 [Supabase] Pruned ${staleIds.length} stale/irrelevant rows.`);
+      }
     }
   } catch (e) {}
 }

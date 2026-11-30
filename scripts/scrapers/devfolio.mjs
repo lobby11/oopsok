@@ -3,7 +3,6 @@
  * Fetches real, verified hackathons, fellowships & developer competitions via Devfolio Public API
  */
 
-import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 
 export async function scrapeDevfolio() {
@@ -11,11 +10,12 @@ export async function scrapeDevfolio() {
 
   try {
     const url = 'https://api.devfolio.co/api/hackathons?filter=all&page=1&per_page=20';
-    const cmd = `curl.exe -k -s -L -H "User-Agent: Mozilla/5.0" "${url}"`;
-    const raw = execSync(cmd, { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024, timeout: 12000 });
-    if (!raw || raw.startsWith('Request to GET')) return jobs;
-
-    const data = JSON.parse(raw);
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!res.ok) return jobs;
+    const data = await res.json();
     const items = data.result || [];
 
     for (const item of items) {
