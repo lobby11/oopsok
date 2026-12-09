@@ -23,3 +23,5 @@ src/
 public/data/seen_index.json
 public/data/jobs.backup.json
 public/data/source_windows.json
+public/data/*_seen_ids.json
+public/data/audit.json

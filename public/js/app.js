@@ -707,7 +707,7 @@
           ${escapeHtml(job.title)}
         </h2>
         <div class="card-job-subtitle">
-          <span>${escapeHtml(job.company)}</span>
+          <span>${escapeHtml(job.company || 'See listing')}</span>
           ${modeSnippet}
           ${locSnippet}
         </div>
@@ -851,7 +851,7 @@
 
     if (factMode) {
       const modePrefix = job.workplacePolicy || (job.workplaceType === 'REMOTE' ? 'ONLINE · Remote' : (job.workplaceType === 'HYBRID' ? 'HYBRID' : (job.workplaceType === 'ONSITE' ? 'OFFLINE · In-Office' : 'See listing')));
-      factMode.textContent = `${modePrefix} · ${job.location || 'India'}`;
+      factMode.textContent = job.location ? `${modePrefix} · ${job.location}` : modePrefix;
     }
 
     if (factExp) {
@@ -962,7 +962,7 @@
     }
     if (cardFactDeadline) cardFactDeadline.textContent = hasRealDeadline ? job.deadlineBadge.replace('CLOSES ', '') : 'Open';
     if (cardFactPrize) cardFactPrize.textContent = (factSalary && factSalary.textContent) || 'See listing';
-    if (cardFactMode) cardFactMode.textContent = job.workplaceType === 'REMOTE' ? 'Online' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : 'Offline');
+    if (cardFactMode) cardFactMode.textContent = job.workplaceType === 'REMOTE' ? 'Online' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : (job.workplaceType === 'ONSITE' ? 'Offline' : 'See listing'));
     if (cardFactFee) cardFactFee.textContent = job.experienceLabel ? job.experienceLabel.replace(' exp', '') : ((job.roleLevel && job.roleLevel !== 'Standard') ? job.roleLevel : 'See listing');
 
     if (cardQr) {
@@ -1464,7 +1464,7 @@
     // Shared facts values
     const statusStr = hasRealDeadline ? job.deadlineBadge.replace('CLOSES ', '') : 'Open';
     const salStr = (job.salary && job.salary.label) ? job.salary.label : 'See listing';
-    const modeStr = job.workplaceType === 'REMOTE' ? 'Online' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : 'Offline');
+    const modeStr = job.workplaceType === 'REMOTE' ? 'Online' : (job.workplaceType === 'HYBRID' ? 'Hybrid' : (job.workplaceType === 'ONSITE' ? 'Offline' : 'See listing'));
     const expStr = job.experienceLabel ? job.experienceLabel.replace(' exp', '') : ((job.roleLevel && job.roleLevel !== 'Standard') ? job.roleLevel : 'See listing');
 
     const drawFact = (x, y, w, h, label, val, isAccent) => {

@@ -8,7 +8,9 @@
     "start": "node server.mjs",
     "dev": "node server.mjs",
     "scrape": "node scripts/ingest.mjs",
-    "ingest": "node scripts/ingest.mjs"
+    "ingest": "node scripts/ingest.mjs",
+    "sync": "node scripts/ingest.mjs && node scripts/status.mjs",
+    "status": "node scripts/status.mjs"
   },
   "keywords": [
     "job-board",
@@ -19,5 +21,9 @@
     "career-discovery"
   ],
   "author": "ROON Team",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "zod": "^4.6.7"
+  }
 }

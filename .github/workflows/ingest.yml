@@ -5,17 +5,49 @@ on:
     - cron: '0 * * * *'
   workflow_dispatch:
 
+concurrency:
+  group: hourly-ingestion
+  cancel-in-progress: false
+
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Run hourly ingestion into Supabase
-        run: node scripts/ingest.mjs
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Restore ATS seen-ID caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            public/data/ashby_seen_ids.json
+            public/data/greenhouse_seen_ids.json
+            public/data/lever_seen_ids.json
+            public/data/unstop_seen_ids.json
+            public/data/yc_seen_ids.json
+          key: seen-ids-${{ github.run_id }}
+          restore-keys: |
+            seen-ids-
+      - name: Run hourly ingestion into Supabase (with retry)
+        run: |
+          for attempt in 1 2; do
+            echo "Ingestion attempt $attempt..."
+            if node scripts/ingest.mjs; then
+              exit 0
+            fi
+            echo "Attempt $attempt failed; retrying in 30s..."
+            sleep 30
+          done
+          exit 1
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GOOGLE_CSE_API_KEY: ${{ secrets.GOOGLE_CSE_API_KEY }}
+          GOOGLE_CSE_CX: ${{ secrets.GOOGLE_CSE_CX }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}

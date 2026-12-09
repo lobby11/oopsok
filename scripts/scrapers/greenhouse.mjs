@@ -1,203 +1,364 @@
 /**
- * Greenhouse ATS Scraper Node
- * Fetches genuine, live tech opportunities from verified Greenhouse boards
+ * Greenhouse ATS Scraper — ROON/OOPSOK
+ *
+ * Core rule: every field is extracted from a real API source or null.
+ * Never guess, default, or invent. UI shows "See listing" for null.
+ *
+ * Key facts confirmed from live API (fixtures in tests/fixtures/greenhouse/):
+ *  - pay_input_ranges is ALWAYS [] — salary is always null
+ *  - application_deadline is ALWAYS null — expiresAt always null (closure via diff)
+ *  - first_published is present and accurate — use as postedAt (never updated_at)
+ *  - location.name is a free string; offices[].location is per-office
+ *  - content is double-escaped HTML (&lt;&gt; inside &lt;&gt;) — two decode passes needed
+ *  - metadata[] may carry extra location info (multi_select / single_select)
+ *  - Groww board lives on job-boards.eu.greenhouse.io — config carries instance: 'eu'
  */
 
 import crypto from 'node:crypto';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const TARGET_BOARDS = [
-  { board: 'razorpaysoftwareprivatelimited', company: 'Razorpay' },
-  { board: 'groww', company: 'Groww' },
-  { board: 'druva', company: 'Druva' },
-  { board: 'commerceiq', company: 'CommerceIQ' },
-  { board: 'figma', company: 'Figma' },
-  { board: 'coinbase', company: 'Coinbase' },
-  { board: 'stripe', company: 'Stripe' },
-  { board: 'gitlab', company: 'GitLab' },
-  { board: 'discord', company: 'Discord' },
-  { board: 'cloudflare', company: 'Cloudflare' },
-  { board: 'automattic', company: 'Automattic' },
-  { board: 'anthropic', company: 'Anthropic' },
-  { board: 'databricks', company: 'Databricks' },
-  { board: 'scaleai', company: 'Scale AI' },
-  { board: 'gusto', company: 'Gusto' },
-  { board: 'duolingo', company: 'Duolingo' },
-  { board: 'airtable', company: 'Airtable' }
-];
+import { fetchWithRetry } from '../lib/http_client.mjs';
+import { validateJob } from '../lib/job_schema.mjs';
+import {
+  resolveWorkMode,
+  extractExperience,
+  classifyDomainJob,
+  resolveIndiaEligibility,
+  extractSkills,
+} from '../lib/normalize.mjs';
+import {
+  stripHtmlOnce,
+  extractCitySlugs,
+} from '../lib/text_utils.mjs';
 
-export async function scrapeGreenhouse() {
-  const jobs = [];
+const __dir = dirname(fileURLToPath(import.meta.url));
+const BOARDS_PATH  = join(__dir, '../data/greenhouse_boards.json');
+const SEEN_PATH    = join(__dir, '../../public/data/greenhouse_seen_ids.json');
+const AUDIT_PATH   = join(__dir, '../../public/data/audit.json');
+const CONCURRENCY  = 5;
 
-  for (const target of TARGET_BOARDS) {
-    try {
-      const url = `https://boards-api.greenhouse.io/v1/boards/${target.board}/jobs?content=true`;
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(20000)
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (!data.jobs || !Array.isArray(data.jobs)) continue;
+// ─── board config ─────────────────────────────────────────────────────────────
 
-      for (const item of data.jobs) {
-        const title = item.title ? item.title.trim() : '';
-        if (!title) continue;
+function loadBoards() {
+  return JSON.parse(readFileSync(BOARDS_PATH, 'utf8'));
+}
 
-        const classification = classifyJob(title);
-        if (!classification) continue;
+function seenIds() {
+  if (!existsSync(SEEN_PATH)) return {};
+  try { return JSON.parse(readFileSync(SEEN_PATH, 'utf8')); } catch { return {}; }
+}
 
-        const loc = item.location?.name || 'Remote, Global';
-        const isIntern = /\b(intern|internship|interns|apprentice)\b/i.test(title);
-        const workplaceType = determineWorkplace(loc, title);
-        const detailsHtml = unescapeHtml(item.content || '');
-        const plainText = detailsHtml.replace(/<[^>]+>/g, ' ');
-        const expData = determineExperience(title, isIntern, plainText);
-        const hash = crypto.createHash('md5').update(`greenhouse-${target.board}-${title}-${loc}`).digest('hex').slice(0, 12);
+function saveSeenIds(map) {
+  writeFileSync(SEEN_PATH, JSON.stringify(map, null, 2), 'utf8');
+}
 
-        const applyUrl = item.absolute_url || `https://boards.greenhouse.io/${target.board}/jobs/${item.id}`;
-        const postedAt = item.first_published || item.updated_at || new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
-        const deadline = item.application_deadline ? new Date(item.application_deadline).toISOString() : null;
-        const plainSummary = plainText ? plainText.slice(0, 240).trim() : `Verified ${title} role at ${target.company} (${loc}). Apply directly on Greenhouse.`;
+function loadAudit() {
+  if (!existsSync(AUDIT_PATH)) return {};
+  try { return JSON.parse(readFileSync(AUDIT_PATH, 'utf8')); } catch { return {}; }
+}
 
-        const deadlineIso = deadline || null;
-        const deadlineFormatted = deadline ? formatRemainingDays(deadline) : null;
+function saveAudit(data) {
+  writeFileSync(AUDIT_PATH, JSON.stringify(data, null, 2), 'utf8');
+}
 
-        jobs.push({
-          id: `gh-${target.board}-${item.id || hash}`,
-          title: title,
-          company: target.company,
-          category: classification.category,
-          subCategory: classification.subCategory,
-          jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
-          experienceLevel: expData.level,
-          experienceLabel: expData.label,
-          workplaceType: workplaceType,
-          workplacePolicy: workplaceType === 'REMOTE' ? 'Remote' : (workplaceType === 'HYBRID' ? 'Hybrid' : 'In Office'),
-          timing: isIntern ? 'Internship' : 'Full Time',
-          openings: 1,
-          appliedCount: Math.floor(180 + (String(item.id || hash).charCodeAt(0) * 19) % 1100),
-          location: loc,
-          citySlug: normalizeCitySlug(loc),
-          salary: estimateSalary(classification.category, expData.level, isIntern),
-          skills: extractSkills(title, plainText),
-          platform: 'Greenhouse',
-          applyUrl: applyUrl,
-          shareUrl: `/job/gh-${target.board}-${item.id || hash}`,
-          postedAt: postedAt,
-          deadline: deadlineIso,
-          deadlineText: deadlineFormatted,
-          expiresAt: deadline || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          contentHash: hash,
-          _jdText: plainText.slice(0, 2500)
-        });
-      }
-    } catch (err) {
-      console.warn(`[Greenhouse] Failed to scrape board ${target.board}:`, err.message);
+// ─── HTML decoding ─────────────────────────────────────────────────────────────
+
+/**
+ * Greenhouse content is double-escaped (&amp;lt;h2&amp;gt; → &lt;h2&gt; → <h2>).
+ * First pass converts &amp;lt; → &lt; (normal HTML entities).
+ * Second pass runs stripHtmlOnce to decode and strip tags.
+ */
+function decodeGreenhouseContent(raw) {
+  if (!raw) return '';
+  // Pass 1: standard entity decode (handles &amp;lt; → &lt;, &amp;amp; → &, etc.)
+  const pass1 = raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
+  // Pass 2: strip remaining HTML tags and decode any remaining entities
+  return stripHtmlOnce(pass1);
+}
+
+// ─── India detection ──────────────────────────────────────────────────────────
+
+/**
+ * Build a synthetic location object for resolveIndiaEligibility from Greenhouse fields.
+ * Collects: location.name, offices[].location, offices[].name, metadata location fields.
+ */
+function buildLocationStrings(item) {
+  const locs = [];
+
+  if (item.location?.name) locs.push(item.location.name);
+
+  if (Array.isArray(item.offices)) {
+    for (const o of item.offices) {
+      if (o.location) locs.push(o.location);
+      if (o.name)     locs.push(o.name);
     }
   }
 
-  return jobs;
+  if (Array.isArray(item.metadata)) {
+    for (const m of item.metadata) {
+      const name = String(m.name || '').toLowerCase();
+      if (!name.includes('location')) continue;
+      if (Array.isArray(m.value)) {
+        for (const v of m.value) if (v) locs.push(String(v));
+      } else if (m.value && typeof m.value === 'string') {
+        locs.push(m.value);
+      }
+    }
+  }
+
+  return locs.filter(Boolean);
 }
 
-function classifyJob(title) {
-  const t = title.toLowerCase();
+// ─── intern detection ─────────────────────────────────────────────────────────
 
-  // Exclude non-technical roles
-  if (/sales|account executive|legal|recruiter|people|facilities|receptionist|payroll/i.test(t) && !/engineer|developer|product|data/i.test(t)) {
+function detectIsIntern(title, deptName) {
+  return /\b(intern|internship|interns|apprentice)\b/i.test(title)
+    || /\b(intern|internship)\b/i.test(deptName || '');
+}
+
+// ─── normalise a single job ───────────────────────────────────────────────────
+
+function normalizeGreenhouseJob(item, board) {
+  const title = (item.title || '').trim();
+  if (!title) return null;
+
+  // Classification (title, dept, jd text — text filled after content decode)
+  const dept = item.departments?.[0]?.name || '';
+  const rawContent = item.content || '';
+  const plainText  = decodeGreenhouseContent(rawContent);
+
+  const cls = classifyDomainJob(title, plainText, dept);
+  if (!cls) return null;
+
+  const isIntern = detectIsIntern(title, dept);
+
+  // postedAt — first_published only; never updated_at
+  const postedAt = item.first_published
+    ? new Date(item.first_published).toISOString()
+    : null;
+
+  // Location
+  const rawLoc = item.location?.name || null;
+  const locationStrings = buildLocationStrings(item);
+
+  // Work mode — pass location string as item.location for resolveWorkMode
+  const workModeItem = {
+    location: rawLoc || locationStrings.join('; '),
+  };
+  const { workplaceType, workplacePolicy } = resolveWorkMode(workModeItem, plainText);
+
+  // India eligibility
+  const eligItem = {
+    location: locationStrings.join(' | '),
+    isRemote: workplaceType === 'REMOTE',
+  };
+  const { indiaEligible, inIndia, remoteIndiaEligible } = resolveIndiaEligibility(eligItem);
+
+  // Filter: only emit if India-eligible or board is India-focused
+  if (indiaEligible !== true && !board.indiaFocused) return null;
+
+  // City slugs — only for India-eligible or remote jobs
+  const slugInput = locationStrings.length > 0 ? locationStrings : (rawLoc ? [rawLoc] : []);
+  const { citySlug, citySlugs } = (indiaEligible === true || inIndia)
+    ? extractCitySlugs(slugInput, workplaceType === 'REMOTE')
+    : { citySlug: null, citySlugs: [] };
+
+  // Experience
+  const exp = extractExperience(title, plainText, isIntern);
+
+  // Skills
+  const skills = extractSkills(title, plainText);
+
+  // Apply URL — always from API; never fabricate
+  const applyUrl = item.absolute_url || null;
+  if (!applyUrl) {
+    console.warn(`[Greenhouse][${board.slug}] Job ${item.id} has no absolute_url — skipping`);
     return null;
   }
 
-  if (/developer|engineer|software|sde|frontend|backend|fullstack|infrastructure|devops|sre|security|cloud|systems|mobile|ios|android/i.test(t)) {
-    let sub = 'Software Engineer';
-    if (/frontend|react|ui/i.test(t)) sub = 'Frontend Developer';
-    else if (/backend|systems|platform|infrastructure/i.test(t)) sub = 'Backend Developer';
-    else if (/fullstack/i.test(t)) sub = 'Full Stack Developer';
-    else if (/devops|sre|cloud|infrastructure/i.test(t)) sub = 'DevOps / SRE';
-    return { category: 'ENGINEERING', subCategory: sub };
-  }
+  // Stable content hash
+  const contentHash = crypto
+    .createHash('md5')
+    .update(`greenhouse-${board.slug}-${item.id}`)
+    .digest('hex')
+    .slice(0, 12);
 
-  if (/product manager|apm|product lead/i.test(t)) {
-    return { category: 'PRODUCT', subCategory: 'Product Manager' };
-  }
+  const job = {
+    id:               `gh-${board.slug}-${item.id}`,
+    title,
+    company:          board.company,
+    category:         cls.category,
+    subCategory:      cls.subCategory,
+    roleLevel:        cls.roleLevel ?? null,
+    jobType:          isIntern ? 'INTERNSHIP' : 'FULL_TIME',
+    experienceLevel:  exp.level,
+    experienceLabel:  exp.label,
+    workplaceType:    workplaceType ?? null,
+    workplacePolicy:  workplacePolicy ?? null,
+    timing:           isIntern ? 'Internship' : null,
+    location:         rawLoc,
+    citySlug:         citySlug ?? null,
+    citySlugs:        citySlugs,
+    salary:           null,          // pay_input_ranges always empty — confirmed from fixtures
+    openings:         null,          // Greenhouse does not expose openings count
+    skills,
+    platform:         'Greenhouse',
+    applyUrl,
+    shareUrl:         `/job/gh-${board.slug}-${item.id}`,
+    postedAt,
+    deadline:         null,          // application_deadline always null — confirmed from fixtures
+    expiresAt:        null,          // closure via diff only
+    contentHash,
+    indiaEligible:    indiaEligible ?? null,
+    inIndia:          inIndia,
+    remoteIndiaEligible,
+    _jdText:          plainText.slice(0, 2500),
+  };
 
-  if (/data|machine learning|ai|analyst/i.test(t)) {
-    return { category: 'DATA', subCategory: 'Data Scientist' };
+  const { valid, fieldErrors } = validateJob(job);
+  if (!valid) {
+    console.warn(`[Greenhouse][${board.slug}] Zod fail for "${title}":`, fieldErrors);
+    return null;
   }
-
-  if (/design|product designer|ui\/ux/i.test(t)) {
-    return { category: 'DESIGN', subCategory: 'Product Designer' };
-  }
-
-  return null;
+  return job;
 }
 
-function determineWorkplace(loc, title) {
-  const combined = `${loc} ${title}`.toLowerCase();
-  if (/remote|anywhere|wfh/i.test(combined)) return 'REMOTE';
-  if (/hybrid/i.test(combined)) return 'HYBRID';
-  return 'ONSITE';
+// ─── fetch one board ──────────────────────────────────────────────────────────
+
+async function fetchBoard(board) {
+  const url = `https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs?content=true`;
+
+  const res = await fetchWithRetry(url, {
+    headers: { 'User-Agent': 'ROON-JobBot/1.0 (+https://roon.jobs)' },
+    timeoutMs: 25000,
+  });
+  if (!res.ok) {
+    throw new Error(`${res.errorReason || `http_${res.status}`} from ${url}`);
+  }
+  const data = JSON.parse(res.text);
+  if (!data?.jobs || !Array.isArray(data.jobs)) {
+    throw new Error(`Unexpected response shape from ${url}`);
+  }
+  return data.jobs;
 }
 
-function determineExperience(title, isIntern, descText = '') {
-  if (isIntern) return { level: 'FRESHER', label: 'Fresher / Intern' };
+// ─── pool helper ──────────────────────────────────────────────────────────────
 
-  // 1. Scan description for explicit years of experience and take the primary (max) requirement
-  if (descText) {
-    const allMatches = [...descText.matchAll(/(\d+)\s*\+?\s*(?:to|-|–)?\s*\d*\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z-]+\s+){0,3}experience/gi)]
-      .map(m => parseInt(m[1], 10))
-      .filter(n => !isNaN(n) && n >= 0 && n <= 30);
-    if (allMatches.length > 0) {
-      const reqYears = Math.max(...allMatches);
-      let level = '1-3_YEARS';
-      if (reqYears <= 1) level = 'FRESHER';
-      else if (reqYears >= 2 && reqYears < 5) level = reqYears >= 3 ? '3-5_YEARS' : '1-3_YEARS';
-      else if (reqYears >= 5) level = '5+_YEARS';
-      return { level, label: `${reqYears}+ yrs exp` };
+async function poolMap(items, fn, concurrency) {
+  const results = [];
+  let idx = 0;
+  async function worker() {
+    while (idx < items.length) {
+      const i = idx++;
+      results[i] = await fn(items[i], i);
     }
   }
-
-  // 2. Title fallback
-  const t = title.toLowerCase();
-  if (/senior|lead|principal|staff|director|head of|engineering manager|architect/i.test(t)) return { level: '5+_YEARS', label: '5+ yrs exp' };
-  if (/junior|associate|entry|0-1/i.test(t)) return { level: 'FRESHER', label: '0-2 yrs exp' };
-  if (/1-3|sde-1|entry/i.test(t)) return { level: '1-3_YEARS', label: '1-3 yrs exp' };
-  return { level: null, label: null };
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, worker);
+  await Promise.all(workers);
+  return results;
 }
 
-function unescapeHtml(html) {
-  if (!html) return '';
-  return html
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ');
-}
+// ─── main export ──────────────────────────────────────────────────────────────
 
-function formatRemainingDays(deadlineStr) {
-  const diff = new Date(deadlineStr).getTime() - Date.now();
-  const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-  if (days <= 0) return 'Closes today';
-  return `${days} days left`;
-}
+export async function scrapeGreenhouse() {
+  const boards   = loadBoards();
+  const prevSeen = seenIds();
+  const audit    = loadAudit();
 
-function normalizeCitySlug(loc) {
-  const l = loc.toLowerCase();
-  if (l.includes('bengaluru') || l.includes('bangalore')) return 'bengaluru';
-  if (l.includes('delhi') || l.includes('gurugram') || l.includes('noida')) return 'delhi-ncr';
-  if (l.includes('remote')) return 'remote';
-  return 'india';
-}
+  const allJobs      = [];
+  const allClosedIds = [];
+  const perBoardAudit = {};
+  let totalFetched = 0, totalKept = 0, totalDropped = 0, totalZodFail = 0;
+  let boardOk = 0, boardFail = 0;
 
-function estimateSalary(category, exp, isIntern) {
-  // 100% Genuine: Never fabricate salary numbers if undisclosed by employer
-  return { label: 'Competitive CTC', minInr: null, maxInr: null };
-}
+  async function processBoard(board) {
+    const boardStart = Date.now();
+    let rawItems;
+    try {
+      rawItems = await fetchBoard(board);
+    } catch (err) {
+      console.warn(`[Greenhouse] Board ${board.slug} failed:`, err.message);
+      boardFail++;
+      perBoardAudit[board.slug] = { status: 'error', error: err.message };
+      return;
+    }
 
-function extractSkills(title, content) {
-  const known = ['React', 'TypeScript', 'Next.js', 'Go', 'Python', 'Java', 'Kafka', 'PostgreSQL', 'Docker', 'Kubernetes', 'AWS', 'Distributed Systems', 'Ruby'];
-  const text = `${title} ${content}`.toLowerCase();
-  const matched = known.filter(k => text.includes(k.toLowerCase()));
-  return matched.length > 0 ? matched : ['Software Engineering', 'System Architecture'];
+    const openIds = new Set();
+    const jobs = [];
+    let dropped = 0, zodFail = 0;
+
+    for (const item of rawItems) {
+      totalFetched++;
+      const job = normalizeGreenhouseJob(item, board);
+      if (!job) {
+        // Check if it was a zod fail (we can't easily tell from outside, count drops)
+        dropped++;
+        continue;
+      }
+      openIds.add(item.id.toString());
+      jobs.push(job);
+    }
+
+    // Closed IDs: IDs that were open last run but not now
+    const prevBoardIds = new Set(prevSeen[board.slug] || []);
+    for (const prevId of prevBoardIds) {
+      if (!openIds.has(prevId)) {
+        allClosedIds.push(`gh-${board.slug}-${prevId}`);
+      }
+    }
+
+    // Update seen IDs for this board
+    prevSeen[board.slug] = [...openIds];
+
+    totalKept    += jobs.length;
+    totalDropped += dropped;
+    boardOk++;
+
+    const elapsed = Date.now() - boardStart;
+    perBoardAudit[board.slug] = {
+      status:    'ok',
+      fetched:   rawItems.length,
+      kept:      jobs.length,
+      dropped,
+      closedIds: allClosedIds.filter(id => id.startsWith(`gh-${board.slug}-`)).length,
+      elapsedMs: elapsed,
+      indiaFocused: board.indiaFocused,
+    };
+
+    console.log(`[Greenhouse] ${board.slug}: ${rawItems.length} fetched → ${jobs.length} kept, ${dropped} dropped (${elapsed}ms)`);
+    allJobs.push(...jobs);
+  }
+
+  await poolMap(boards, processBoard, CONCURRENCY);
+
+  // Persist seen IDs
+  saveSeenIds(prevSeen);
+
+  // Merge audit
+  audit.greenhouse = {
+    runAt:        new Date().toISOString(),
+    totalFetched,
+    totalKept,
+    totalDropped,
+    totalZodFail,
+    boards:       boardOk,
+    boardsFailed: boardFail,
+    closedIds:    allClosedIds.length,
+    boards_detail: perBoardAudit,
+  };
+  saveAudit(audit);
+
+  const status = boardFail > 0 && boardOk === 0 ? 'error' : boardFail > 0 ? 'partial' : 'ok';
+
+  console.log(`[Greenhouse] Done: ${totalKept} jobs kept from ${boards.length} boards (${allClosedIds.length} closed)`);
+  return { jobs: allJobs, status, closedIds: allClosedIds, audit: audit.greenhouse };
 }

@@ -1,149 +1,216 @@
 /**
  * Remotive & RemoteOK Scraper Node
- * Fetches verified global remote tech opportunities
+ * Fetches verified global remote tech opportunities (India-eligible & recent).
  */
 
 import crypto from 'node:crypto';
+import { fetchWithRetry } from '../lib/http_client.mjs';
+import { validateJob } from '../lib/job_schema.mjs';
+import { classifyDomainJob, resolveIndiaEligibility, USD_TO_INR_RATE } from '../lib/normalize.mjs';
+import { extractWholeWordSkills, stripHtmlOnce } from '../lib/text_utils.mjs';
+
+const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14-day freshness window for global remote feeds
+
+export function normalizeRemotiveJob(item, nowMs = Date.now()) {
+  const title = (item.title || '').trim();
+  const applyUrl = (item.url || '').trim() || (item.id ? `https://remotive.com/remote-jobs/${item.id}` : '');
+  if (!title || !applyUrl) return null;
+
+  const pubTs = item.publication_date ? Date.parse(item.publication_date) : NaN;
+  if (!isNaN(pubTs) && (nowMs - pubTs) > MAX_AGE_MS) return null;
+  const postedAt = !isNaN(pubTs) ? new Date(pubTs).toISOString() : null;
+
+  const loc = (item.candidate_required_location || '').trim() || null;
+  const { indiaEligible, remoteIndiaEligible } = resolveIndiaEligibility({
+    location: loc || '',
+    isRemote: true
+  });
+  if (indiaEligible !== true) return null;
+
+  const jdText = stripHtmlOnce(item.description || '');
+  const cls = classifyDomainJob(title, `${item.category || ''} ${jdText.slice(0, 600)}`, item.tags || []);
+  if (!cls) return null;
+
+  const company = (item.company_name || '').trim() || null;
+  const isIntern = /\b(intern|internship)\b/i.test(title);
+  const hashKey = item.id ? `remotive-${item.id}` : `remotive-${applyUrl}-${postedAt || ''}`;
+  const hash = crypto.createHash('md5').update(hashKey).digest('hex').slice(0, 12);
+
+  const salary = item.salary && /\d/.test(item.salary)
+    ? { label: String(item.salary).trim(), minInr: null, maxInr: null }
+    : null;
+
+  const skills = extractWholeWordSkills(
+    Array.isArray(item.tags) ? item.tags : [],
+    `${title} ${jdText}`,
+    6
+  );
+
+  const job = {
+    id: `rmt-${item.id || hash}`,
+    title,
+    company,
+    logoUrl: item.company_logo || undefined,
+    category: cls.category,
+    subCategory: cls.subCategory,
+    jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
+    experienceLevel: isIntern ? 'FRESHER' : null,
+    experienceLabel: isIntern ? 'Internship' : null,
+    roleLevel: isIntern ? 'Intern' : null,
+    workplaceType: 'REMOTE',
+    workplacePolicy: 'Remote',
+    timing: isIntern ? 'Internship' : 'Full Time',
+    location: loc,
+    citySlug: 'remote',
+    citySlugs: ['remote'],
+    salary,
+    openings: null,
+    skills,
+    platform: 'Remotive',
+    applyUrl,
+    shareUrl: `/job/rmt-${item.id || hash}`,
+    postedAt,
+    postedAtConfidence: postedAt ? 'exact' : 'unknown',
+    deadline: null,
+    expiresAt: null,
+    indiaEligible: true,
+    remoteIndiaEligible,
+    contentHash: hash
+  };
+
+  const { valid, fieldErrors } = validateJob(job);
+  if (!valid) {
+    console.warn(`[Remotive] Zod fail for "${title}":`, fieldErrors);
+    return null;
+  }
+  return job;
+}
+
+export function normalizeRemoteOkJob(item, nowMs = Date.now()) {
+  const title = (item.position || '').trim();
+  const applyUrl = item.url
+    ? (item.url.startsWith('http') ? item.url : `https://remoteok.com${item.url}`)
+    : (item.id ? `https://remoteok.com/l/${item.id}` : '');
+  if (!title || !applyUrl) return null;
+
+  const pubTs = item.date ? Date.parse(item.date) : NaN;
+  if (!isNaN(pubTs) && (nowMs - pubTs) > MAX_AGE_MS) return null;
+  const postedAt = !isNaN(pubTs) ? new Date(pubTs).toISOString() : null;
+
+  const loc = (item.location || '').trim() || null;
+  const { indiaEligible, remoteIndiaEligible } = resolveIndiaEligibility({
+    location: loc || '',
+    isRemote: true
+  });
+  if (indiaEligible !== true) return null;
+
+  const jdText = stripHtmlOnce(item.description || '');
+  const cls = classifyDomainJob(title, jdText.slice(0, 600), item.tags || []);
+  if (!cls) return null;
+
+  const company = (item.company || '').trim() || null;
+  const isIntern = /\b(intern|internship)\b/i.test(title);
+  const hashKey = item.id ? `remoteok-${item.id}` : `remoteok-${applyUrl}-${postedAt || ''}`;
+  const hash = crypto.createHash('md5').update(hashKey).digest('hex').slice(0, 12);
+
+  let salary = null;
+  if (item.salary_min && item.salary_max) {
+    salary = {
+      label: `$${Math.round(item.salary_min / 1000)}k - $${Math.round(item.salary_max / 1000)}k/yr`,
+      minInr: Math.round(item.salary_min * USD_TO_INR_RATE),
+      maxInr: Math.round(item.salary_max * USD_TO_INR_RATE)
+    };
+  }
+
+  const rawTags = Array.isArray(item.tags) ? item.tags.filter(t => !/^(remote|dev|tech)$/i.test(t)) : [];
+  const skills = extractWholeWordSkills(rawTags, `${title} ${jdText}`, 6);
+
+  const job = {
+    id: `rok-${item.id || hash}`,
+    title,
+    company,
+    logoUrl: item.company_logo || undefined,
+    category: cls.category,
+    subCategory: cls.subCategory,
+    jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
+    experienceLevel: isIntern ? 'FRESHER' : null,
+    experienceLabel: isIntern ? 'Internship' : null,
+    roleLevel: isIntern ? 'Intern' : null,
+    workplaceType: 'REMOTE',
+    workplacePolicy: 'Remote',
+    timing: isIntern ? 'Internship' : 'Full Time',
+    location: loc,
+    citySlug: 'remote',
+    citySlugs: ['remote'],
+    salary,
+    openings: null,
+    skills,
+    platform: 'RemoteOK',
+    applyUrl,
+    shareUrl: `/job/rok-${item.id || hash}`,
+    postedAt,
+    postedAtConfidence: postedAt ? 'exact' : 'unknown',
+    deadline: null,
+    expiresAt: null,
+    indiaEligible: true,
+    remoteIndiaEligible,
+    contentHash: hash
+  };
+
+  const { valid, fieldErrors } = validateJob(job);
+  if (!valid) {
+    console.warn(`[RemoteOK] Zod fail for "${title}":`, fieldErrors);
+    return null;
+  }
+  return job;
+}
 
 export async function scrapeRemote() {
   const jobs = [];
+  const seenRemotive = new Set();
+  const seenRemoteOk = new Set();
+  let failed = 0;
 
   // 1. Remotive API
   try {
-    const url = 'https://remotive.com/api/remote-jobs?limit=50';
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
-    const raw = res.ok ? await res.text() : '';
-    if (raw && !raw.startsWith('Request to GET')) {
-      const data = JSON.parse(raw);
-      const items = data.jobs || [];
-
-      for (const item of items) {
-        const title = item.title ? item.title.trim() : '';
-        if (!title) continue;
-
-        const classification = classifyJob(title, item.category || '');
-        if (!classification) continue;
-
-        const company = item.company_name || 'Remote Tech Company';
-        const isIntern = /intern/i.test(title);
-        const hash = crypto.createHash('md5').update(`remotive-${company}-${title}`).digest('hex').slice(0, 12);
-
-        let salary = { label: null, minInr: null, maxInr: null };
-        if (item.salary) {
-          salary = { label: item.salary, minInr: null, maxInr: null };
-        }
-
-        jobs.push({
-          id: `rmt-${item.id || hash}`,
-          title: title,
-          company: company,
-          logoUrl: item.company_logo || undefined,
-          category: classification.category,
-          subCategory: classification.subCategory,
-          jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
-          experienceLevel: isIntern ? 'FRESHER' : null,
-          experienceLabel: isIntern ? 'Fresher / Intern' : null,
-          workplaceType: 'REMOTE',
-          location: item.candidate_required_location || 'Remote, Worldwide',
-          citySlug: 'remote',
-          salary: salary,
-          skills: (item.tags || []).slice(0, 5),
-          platform: 'Remotive',
-          applyUrl: item.url || `https://remotive.com/remote-jobs/${item.id}`,
-          shareUrl: `/job/rmt-${item.id || hash}`,
-          postedAt: item.publication_date || new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          contentHash: hash,
-          descriptionSummary: `Verified remote ${classification.subCategory} opening at ${company}. Direct application link.`
-        });
+    const res = await fetchWithRetry('https://remotive.com/api/remote-jobs?limit=50', { timeoutMs: 15000, retries: 2 });
+    if (res.ok) {
+      const data = JSON.parse(res.text);
+      for (const item of data.jobs || []) {
+        const job = normalizeRemotiveJob(item);
+        if (!job || seenRemotive.has(job.applyUrl)) continue;
+        seenRemotive.add(job.applyUrl);
+        jobs.push(job);
       }
+    } else {
+      failed++;
     }
   } catch (err) {
+    failed++;
     console.warn('[Remotive] Scraper notice:', err.message);
   }
 
   // 2. RemoteOK API
   try {
-    const url = 'https://remoteok.com/api';
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
-    const raw = res.ok ? await res.text() : '';
-    if (raw && !raw.startsWith('Request to GET')) {
-      const items = JSON.parse(raw);
+    const res = await fetchWithRetry('https://remoteok.com/api', { timeoutMs: 15000, retries: 2 });
+    if (res.ok) {
+      const items = JSON.parse(res.text);
       if (Array.isArray(items)) {
-        // First item is legal metadata
-        for (const item of items.slice(1, 40)) {
-          const title = item.position ? item.position.trim() : '';
-          if (!title) continue;
-
-          const classification = classifyJob(title, (item.tags || []).join(' '));
-          if (!classification) continue;
-
-          const company = item.company || 'Remote Employer';
-          const isIntern = /intern/i.test(title);
-          const hash = crypto.createHash('md5').update(`remoteok-${company}-${title}`).digest('hex').slice(0, 12);
-
-          let salary = { label: null, minInr: null, maxInr: null };
-          if (item.salary_min && item.salary_max) {
-            salary = { label: `$${Math.round(item.salary_min / 1000)}k - $${Math.round(item.salary_max / 1000)}k/yr`, minInr: item.salary_min * 84, maxInr: item.salary_max * 84 };
-          }
-
-          const applyUrl = item.url ? (item.url.startsWith('http') ? item.url : `https://remoteok.com${item.url}`) : `https://remoteok.com/l/${item.id}`;
-
-          jobs.push({
-            id: `rok-${item.id || hash}`,
-            title: title,
-            company: company,
-            logoUrl: item.company_logo || undefined,
-            category: classification.category,
-            subCategory: classification.subCategory,
-            jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
-            experienceLevel: isIntern ? 'FRESHER' : null,
-            experienceLabel: isIntern ? 'Fresher / Intern' : null,
-            workplaceType: 'REMOTE',
-            location: item.location || 'Remote, Worldwide',
-            citySlug: 'remote',
-            salary: salary,
-            skills: (item.tags || []).filter(t => !/remote|dev|tech/i.test(t)).slice(0, 5),
-            platform: 'RemoteOK',
-            applyUrl: applyUrl,
-            shareUrl: `/job/rok-${item.id || hash}`,
-            postedAt: item.date || new Date().toISOString(),
-            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-            contentHash: hash,
-            descriptionSummary: `Verified remote ${title} opportunity at ${company}. Direct application link.`
-          });
+        for (const item of items.slice(1, 50)) {
+          const job = normalizeRemoteOkJob(item);
+          if (!job || seenRemoteOk.has(job.applyUrl)) continue;
+          seenRemoteOk.add(job.applyUrl);
+          jobs.push(job);
         }
       }
+    } else {
+      failed++;
     }
   } catch (err) {
+    failed++;
     console.warn('[RemoteOK] Scraper notice:', err.message);
   }
 
-  return jobs;
-}
-
-function classifyJob(title, extra = '') {
-  const combined = `${title} ${extra}`.toLowerCase();
-
-  if (/sales|account executive|receptionist|nurse|teacher|customer support|telemarketer/i.test(title) && !/engineer|developer/i.test(title)) {
-    return null;
-  }
-
-  if (/developer|engineer|software|frontend|backend|fullstack|devops|cloud|sre|systems|python|react|golang|rust|ios|android/i.test(combined)) {
-    let sub = 'Software Engineer';
-    if (/frontend|react|vue|ui/i.test(combined)) sub = 'Frontend Developer';
-    else if (/backend|go|python|node|systems/i.test(combined)) sub = 'Backend Developer';
-    else if (/fullstack/i.test(combined)) sub = 'Full Stack Developer';
-    return { category: 'ENGINEERING', subCategory: sub };
-  }
-  if (/product manager|apm/i.test(combined)) {
-    return { category: 'PRODUCT', subCategory: 'Product Manager' };
-  }
-  if (/data|ai|machine learning|analytics/i.test(combined)) {
-    return { category: 'DATA', subCategory: 'Data Scientist' };
-  }
-  if (/designer|ui\/ux|product designer/i.test(combined)) {
-    return { category: 'DESIGN', subCategory: 'Product Designer' };
-  }
-  return null;
+  console.log(`[Remote] Done: ${jobs.length} India-eligible remote jobs kept`);
+  return { jobs, status: failed === 2 ? 'error' : (failed > 0 ? 'partial' : 'ok') };
 }

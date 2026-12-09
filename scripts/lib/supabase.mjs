@@ -152,6 +152,32 @@ export async function upsertJobsToSupabase(jobs) {
   } catch (e) {}
 }
 
+export async function markClosedJobsInSupabase(closedIds = []) {
+  const { url, secretKey } = getConfig();
+  if (!url || !secretKey || !Array.isArray(closedIds) || closedIds.length === 0) return;
+
+  const nowIso = new Date().toISOString();
+  for (let i = 0; i < closedIds.length; i += 100) {
+    const slice = closedIds.slice(i, i + 100).map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+    const endpoint = `${url}/rest/v1/jobs?id=in.(${encodeURIComponent(slice)})`;
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: buildHeaders(secretKey, { Prefer: 'return=minimal' }),
+      body: JSON.stringify({ status: 'closed', closed_at: nowIso }),
+      signal: AbortSignal.timeout(15000)
+    }).catch(() => null);
+    if (res && !res.ok) {
+      await fetch(endpoint, {
+        method: 'PATCH',
+        headers: buildHeaders(secretKey, { Prefer: 'return=minimal' }),
+        body: JSON.stringify({ status: 'closed' }),
+        signal: AbortSignal.timeout(15000)
+      }).catch(() => {});
+    }
+  }
+  console.log(`🗄️ [Supabase] Marked ${closedIds.length} closed jobs (preserved for Saved/Applied history).`);
+}
+
 export async function loadSourceWindowsFromSupabase() {
   const { url, secretKey } = getConfig();
   if (!url || !secretKey) return null;
@@ -201,6 +227,7 @@ export async function loadSeenIndexFromSupabase() {
     const rows = await res.json();
     if (!Array.isArray(rows) || rows.length === 0) break;
     for (const r of rows) {
+      if (r.key === '__yc_seen_cache__') continue;
       out[r.key] = {
         firstSeenAt: r.first_seen_at,
         lastSeenAt: r.last_seen_at,
@@ -233,4 +260,39 @@ export async function saveSeenIndexToSupabase(ledger) {
       signal: AbortSignal.timeout(15000)
     }).catch(() => {});
   }
+}
+
+export async function loadYcCacheFromSupabase() {
+  const { url, secretKey } = getConfig();
+  if (!url || !secretKey) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/seen_index?key=eq.__yc_seen_cache__&select=apply_url`, {
+      headers: buildHeaders(secretKey),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows[0]?.apply_url) return null;
+    return JSON.parse(rows[0].apply_url);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveYcCacheToSupabase(cache) {
+  const { url, secretKey } = getConfig();
+  if (!url || !secretKey || !cache) return;
+  const nowIso = new Date().toISOString();
+  await fetch(`${url}/rest/v1/seen_index?on_conflict=key`, {
+    method: 'POST',
+    headers: buildHeaders(secretKey, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+    body: JSON.stringify([{
+      key: '__yc_seen_cache__',
+      first_seen_at: nowIso,
+      last_seen_at: nowIso,
+      posted_at: null,
+      apply_url: JSON.stringify(cache)
+    }]),
+    signal: AbortSignal.timeout(15000)
+  }).catch(() => {});
 }

@@ -16,9 +16,6 @@ const ABBREVIATION_MAP = [
   [/\bfe\b/g, 'frontend'],
   [/\bbe\b/g, 'backend'],
   [/\bfs\b/g, 'fullstack'],
-  [/\bfull-stack\b/g, 'fullstack'],
-  [/\bfront-end\b/g, 'frontend'],
-  [/\bback-end\b/g, 'backend'],
   [/\bsr\.?\b/g, 'senior'],
   [/\bjr\.?\b/g, 'junior'],
   [/\bappsec\b/g, 'application security'],
@@ -63,6 +60,14 @@ export const CANONICAL_ROLE_ALIASES = [
     ]
   },
   {
+    key: 'data_engineer',
+    label: 'Data Engineer',
+    aliases: [
+      'data engineer', 'analytics engineer', 'data platform engineer',
+      'etl engineer', 'data infrastructure engineer'
+    ]
+  },
+  {
     key: 'devops_sre',
     label: 'DevOps / SRE',
     aliases: [
@@ -94,7 +99,7 @@ export const CANONICAL_ROLE_ALIASES = [
     aliases: [
       'frontend', 'front end', 'ui engineer', 'ui developer',
       'web engineer', 'web developer', 'react developer', 'react engineer',
-      'angular developer', 'vue developer', 'design engineer', 'wordpress theme'
+      'angular developer', 'vue developer', 'wordpress theme'
     ]
   },
   {
@@ -121,6 +126,16 @@ export const CANONICAL_ROLE_ALIASES = [
     aliases: [
       'embedded', 'firmware', 'iot', 'linux field engineer', 'embedded linux'
     ]
+  },
+  {
+    key: 'founding_engineer',
+    label: 'Founding Engineer',
+    aliases: ['founding engineer', 'founding software engineer']
+  },
+  {
+    key: 'product_engineer',
+    label: 'Product Engineer',
+    aliases: ['product engineer']
   },
   {
     key: 'software_developer',
@@ -154,6 +169,7 @@ const STACK_ALIAS_MAP = [
   { tag: 'Docker', patterns: [/\bdocker\b/i] },
   { tag: 'AWS', patterns: [/\baws\b/i] },
   { tag: 'Azure', patterns: [/\bazure\b/i] },
+  { tag: 'GCP', patterns: [/\bgcp\b/i, /\bgoogle cloud(?: platform)?\b/i] },
   { tag: 'PostgreSQL', patterns: [/\bpostgres(?:ql)?\b/i] },
   { tag: 'GraphQL', patterns: [/\bgraphql\b/i] },
   { tag: 'Ruby', patterns: [/\bruby\b/i, /\brails\b/i] },
@@ -192,12 +208,16 @@ export function normalizeTitle(rawTitle) {
  */
 export function extractRoleLevel(normalizedTitle) {
   let roleLevel = 'Standard';
+  let roleLevelConfidence = 'default';
   let stripped = normalizedTitle;
 
   for (const { level, regex, stripFromRole } of LEVEL_PATTERNS) {
-    if (regex.test(stripped)) {
+    const match = stripped.match(regex);
+    if (match) {
       if (roleLevel === 'Standard') {
         roleLevel = level;
+        const matchedNumeric = match.every(m => /^l[3-8]$/i.test(m.trim()));
+        roleLevelConfidence = matchedNumeric ? 'company_numeric' : 'explicit';
       }
       if (stripFromRole) {
         stripped = stripped.replace(regex, ' ');
@@ -207,6 +227,7 @@ export function extractRoleLevel(normalizedTitle) {
 
   return {
     roleLevel,
+    roleLevelConfidence,
     titleWithoutLevel: stripped.replace(/\s+/g, ' ').trim()
   };
 }
@@ -265,7 +286,7 @@ export function classifySoftwareDevJob(rawTitle, dept = '', existingTags = []) {
   }
 
   // 3. Extract level separately BEFORE role matching
-  const { roleLevel, titleWithoutLevel } = extractRoleLevel(normalized);
+  const { roleLevel, roleLevelConfidence, titleWithoutLevel } = extractRoleLevel(normalized);
   const stack = extractStackTags(rawTitle, dept, existingTags);
   const searchSurface = `${titleWithoutLevel} ${normalizeTitle(dept)}`;
 
@@ -274,6 +295,16 @@ export function classifySoftwareDevJob(rawTitle, dept = '', existingTags = []) {
     for (const alias of roleDef.aliases) {
       const rx = new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
       if (rx.test(titleWithoutLevel) || rx.test(searchSurface)) {
+        if (roleDef.key === 'ai_ml_engineer') {
+          return {
+            category: 'ML_AI',
+            canonicalRole: roleDef.key,
+            subCategory: roleDef.label,
+            roleLevel,
+            roleLevelConfidence,
+            stack
+          };
+        }
         // Guard: "java angular developer" is fullstack if both backend+frontend stack exist
         if (roleDef.key === 'backend' && stack.includes('Angular') && stack.includes('Java')) {
           return {
@@ -281,6 +312,7 @@ export function classifySoftwareDevJob(rawTitle, dept = '', existingTags = []) {
             canonicalRole: 'fullstack',
             subCategory: 'Full Stack',
             roleLevel,
+            roleLevelConfidence,
             stack
           };
         }
@@ -289,6 +321,7 @@ export function classifySoftwareDevJob(rawTitle, dept = '', existingTags = []) {
           canonicalRole: roleDef.key,
           subCategory: roleDef.label,
           roleLevel,
+          roleLevelConfidence,
           stack
         };
       }
@@ -302,7 +335,7 @@ export function classifySoftwareDevJob(rawTitle, dept = '', existingTags = []) {
       fallbackRole = { key: 'fullstack', label: 'Full Stack' };
     } else if (stack.some(s => ['React', 'Angular', 'Vue', 'Next.js'].includes(s))) {
       fallbackRole = { key: 'frontend', label: 'Frontend' };
-    } else if (stack.some(s => ['Java', 'Go', 'Python', 'Rust', 'PostgreSQL', 'Distributed Systems'].includes(s))) {
+    } else if (stack.some(s => ['Java', 'Go', 'Python', 'Rust', 'PostgreSQL', 'Distributed Systems', '.NET', 'Ruby', 'C++', 'Kubernetes', 'Docker', 'AWS', 'Azure', 'GCP'].includes(s))) {
       fallbackRole = { key: 'backend', label: 'Backend' };
     }
     return {
@@ -310,6 +343,7 @@ export function classifySoftwareDevJob(rawTitle, dept = '', existingTags = []) {
       canonicalRole: fallbackRole.key,
       subCategory: fallbackRole.label,
       roleLevel,
+      roleLevelConfidence,
       stack
     };
   }

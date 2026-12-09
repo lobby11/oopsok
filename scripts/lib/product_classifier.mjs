@@ -33,7 +33,7 @@ const PRODUCT_SENIORITY_PATTERNS = [
   { level: 'Intern', regex: /\b(intern|internship|trainee|apprentice)\b/gi },
   { level: 'Executive', regex: /\b(chief product officer|vp of product|vp product|vice president.*product|director of product|director,?\s*product)\b/gi },
   { level: 'Principal', regex: /\b(principal|l7|l8)\b/gi },
-  { level: 'Group / Lead', regex: /\b(group|lead|l6)\b/gi },
+  { level: 'Group / Lead', regex: /(?:^lead\b|\b(lead product manager|lead pm|group product manager|l6)\b)/gi },
   { level: 'Senior', regex: /\b(senior|sr\.?|pm\s*iii|pm\s*3|iii|l5)\b/gi },
   { level: 'Mid', regex: /\b(pm\s*ii|pm\s*2|ii|l4)\b/gi },
   { level: 'Entry / Associate', regex: /\b(associate|rotational|junior|jr\.?|entry|pm\s*i|pm\s*1|l3)\b/gi }
@@ -70,14 +70,18 @@ export function normalizeProductTitle(rawTitle) {
 
 export function extractProductSeniority(normalizedTitle) {
   let roleLevel = 'Standard';
+  let roleLevelConfidence = 'default';
   let foundExplicit = false;
   let stripped = normalizedTitle;
 
   for (const { level, regex } of PRODUCT_SENIORITY_PATTERNS) {
-    if (regex.test(stripped)) {
+    const match = stripped.match(regex);
+    if (match) {
       if (!foundExplicit) {
         roleLevel = level;
         foundExplicit = true;
+        const matchedNumeric = match.every(m => /^l[3-8]$/i.test(m.trim()));
+        roleLevelConfidence = matchedNumeric ? 'company_numeric' : 'explicit';
       }
       // Keep "chief product officer" / "director" intact enough if needed, strip prefixes
       stripped = stripped.replace(regex, ' ');
@@ -86,6 +90,7 @@ export function extractProductSeniority(normalizedTitle) {
 
   return {
     roleLevel,
+    roleLevelConfidence,
     titleWithoutLevel: stripped.replace(/\s+/g, ' ').trim()
   };
 }
@@ -100,10 +105,12 @@ export function extractProductDomains(rawTitle, dept = '', jdText = '') {
     }
   }
 
-  // Light fallback from JD only if title had zero domain tags
+  // Fallback from JD when title had zero domain tags: prefer "About the team/role" section or scan up to 3500 chars
   if (domains.size === 0 && jdText) {
+    const secMatch = jdText.match(/(?:about the (?:team|role)|what you(?:'|’)ll do|the role|your impact)\s*[:\n]+([\s\S]{30,2500})/i);
+    const jdSlice = secMatch ? secMatch[1] : jdText.slice(0, 3500);
     for (const { tag, patterns } of DOMAIN_MAP) {
-      if (patterns.some(rx => rx.test(jdText.slice(0, 1200)))) {
+      if (patterns.some(rx => rx.test(jdSlice))) {
         domains.add(tag);
       }
     }
@@ -163,9 +170,26 @@ export function classifyProductJob(rawTitle, jdText = '', dept = '') {
     return { drop: true };
   }
 
-  // 2. Keep software engineers who happen to work on "Product" teams in ENGINEERING (do not steal them!)
-  if (/\b(product engineer|software engineer|security engineer|data engineer|solutions engineer|forward deployed)\b/i.test(normalized) && !/\b(product manager|program manager|product owner|tpm)\b/i.test(normalized)) {
+  // 2. Keep pure software/data/security engineers in ENGINEERING; route "Product Engineer" explicitly as hybrid
+  if (/\b(software engineer|security engineer|data engineer|solutions engineer|forward deployed)\b/i.test(normalized) && !/\b(product manager|program manager|product owner|tpm|product engineer)\b/i.test(normalized)) {
     return null;
+  }
+
+  if (/\bproduct engineer\b/i.test(normalized) && !/\b(product manager|program manager|product owner|tpm)\b/i.test(normalized)) {
+    const { roleLevel, roleLevelConfidence } = extractProductSeniority(normalized);
+    const domains = extractProductDomains(rawTitle, dept, jdText);
+    return {
+      category: 'ENGINEERING',
+      canonicalRole: 'product_engineer',
+      subCategory: 'Product Engineer',
+      roleLevel,
+      roleLevelConfidence,
+      domains,
+      stack: domains,
+      secondaryRoles: ['classic_pm'],
+      roleConfidence: 0.94,
+      classificationSource: 'title'
+    };
   }
 
   // 3. Route Design-adjacent roles cleanly to DESIGN
@@ -182,7 +206,7 @@ export function classifyProductJob(rawTitle, jdText = '', dept = '') {
     };
   }
 
-  const { roleLevel, titleWithoutLevel } = extractProductSeniority(normalized);
+  const { roleLevel, roleLevelConfidence, titleWithoutLevel } = extractProductSeniority(normalized);
   const domains = extractProductDomains(rawTitle, dept, jdText);
   const secondaryRoles = [];
 
@@ -294,10 +318,25 @@ export function classifyProductJob(rawTitle, jdText = '', dept = '') {
     };
   }
 
-  // 10. Classic Product Management (PM, APM, SPM, GPM, RPM, Principal/Director/VP/CPO, Product Owner)
+  // 10. Founding PM & Classic Product Management (PM, APM, SPM, GPM, RPM, Principal/Director/VP/CPO, Product Owner)
+  if (/\bfounding (?:pm|product manager)\b/i.test(normalized)) {
+    return {
+      category: 'PRODUCT',
+      canonicalRole: 'founding_pm',
+      subCategory: 'Founding PM',
+      roleLevel,
+      roleLevelConfidence,
+      domains,
+      stack: domains,
+      secondaryRoles: ['classic_pm'],
+      roleConfidence: 0.95,
+      classificationSource: 'title'
+    };
+  }
+
   if (
     /\b(product manager|product owner|chief product officer|product management)\b/i.test(normalized) ||
-    /\b(director|vp)\b/i.test(rawLower) && /\bproduct\b/i.test(rawLower)
+    /\b(director|vp)\b/i.test(normalized) && /\bproduct\b/i.test(normalized)
   ) {
     // Check if domains indicate a technical PM specialization (e.g. AI / Platform / Infra / API)
     const isTechDomain = domains.some(d => ['AI / ML', 'Platform / API', 'Infra', 'Data'].includes(d));
@@ -309,6 +348,7 @@ export function classifyProductJob(rawTitle, jdText = '', dept = '') {
       canonicalRole: isTechDomain ? 'technical_pm' : 'classic_pm',
       subCategory: /\bproduct owner\b/i.test(normalized) ? 'Product Owner' : (isTechDomain ? 'Technical PM' : 'Product Manager'),
       roleLevel,
+      roleLevelConfidence,
       domains,
       stack: domains,
       secondaryRoles,

@@ -1,0 +1,21 @@
+[
+  { "companyId": "sarvam", "companyName": "Sarvam AI" },
+  { "companyId": "openai", "companyName": "OpenAI" },
+  { "companyId": "linear", "companyName": "Linear" },
+  { "companyId": "notion", "companyName": "Notion" },
+  { "companyId": "perplexity", "companyName": "Perplexity AI" },
+  { "companyId": "replit", "companyName": "Replit" },
+  { "companyId": "cursor", "companyName": "Cursor" },
+  { "companyId": "ramp", "companyName": "Ramp" },
+  { "companyId": "supabase", "companyName": "Supabase" },
+  { "companyId": "cohere", "companyName": "Cohere" },
+  { "companyId": "elevenlabs", "companyName": "ElevenLabs" },
+  { "companyId": "modal", "companyName": "Modal" },
+  { "companyId": "anyscale", "companyName": "Anyscale" },
+  { "companyId": "posthog", "companyName": "PostHog" },
+  { "companyId": "harvey", "companyName": "Harvey" },
+  { "companyId": "vanta", "companyName": "Vanta" },
+  { "companyId": "mercor", "companyName": "Mercor" },
+  { "companyId": "signoz", "companyName": "SigNoz" },
+  { "companyId": "headout", "companyName": "Headout" }
+]

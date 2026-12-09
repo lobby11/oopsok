@@ -1,0 +1,780 @@
+[
+  {
+    "slug": "razorpay",
+    "name": "Razorpay",
+    "batch": "Winter 2015",
+    "teamSize": 2700,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "meesho",
+    "name": "Meesho",
+    "batch": "Summer 2016",
+    "teamSize": 1450,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "groww",
+    "name": "Groww",
+    "batch": "Winter 2018",
+    "teamSize": 1050,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "helloverify",
+    "name": "Helloverify",
+    "batch": "Winter 2018",
+    "teamSize": 600,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Noida, UP, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "leena-ai",
+    "name": "Leena AI",
+    "batch": "Summer 2018",
+    "teamSize": 500,
+    "stage": "Growth",
+    "regions": [
+      "United States of America",
+      "India",
+      "America / Canada",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "New York City, NY, USA; New Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "drip-capital",
+    "name": "Drip Capital",
+    "batch": "Summer 2015",
+    "teamSize": 280,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "MH, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "cashfree-payments",
+    "name": "Cashfree Payments",
+    "batch": "Summer 2017",
+    "teamSize": 200,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "clinikally",
+    "name": "Clinikally",
+    "batch": "Summer 2022",
+    "teamSize": 125,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Gurugram, HR, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "zuddl",
+    "name": "Zuddl",
+    "batch": "Summer 2020",
+    "teamSize": 120,
+    "stage": "Growth",
+    "regions": [
+      "United States of America",
+      "India",
+      "America / Canada",
+      "South Asia",
+      "Remote",
+      "Fully Remote"
+    ],
+    "locations": "San Francisco, CA, USA; TS, India; Remote",
+    "indiaFocused": true
+  },
+  {
+    "slug": "codingal",
+    "name": "Codingal",
+    "batch": "Winter 2021",
+    "teamSize": 100,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "gromo",
+    "name": "GroMo",
+    "batch": "Winter 2021",
+    "teamSize": 100,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Gurugram, HR, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "inito",
+    "name": "Inito",
+    "batch": "Winter 2019",
+    "teamSize": 100,
+    "stage": "Early",
+    "regions": [
+      "United Arab Emirates",
+      "India",
+      "Middle East and North Africa",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Dubai, Dubai, United Arab Emirates; Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "cityfurnish",
+    "name": "Cityfurnish",
+    "batch": "Winter 2019",
+    "teamSize": 90,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "New Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "vahan",
+    "name": "Vahan",
+    "batch": "Summer 2019",
+    "teamSize": 85,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "adalat-ai",
+    "name": "Adalat AI",
+    "batch": "Fall 2026",
+    "teamSize": 80,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Fully Remote"
+    ],
+    "locations": "Bengaluru, KA, India; Remote",
+    "indiaFocused": true
+  },
+  {
+    "slug": "binks",
+    "name": "Binks",
+    "batch": "Summer 2019",
+    "teamSize": 70,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "morphle-labs",
+    "name": "Morphle Labs",
+    "batch": "Winter 2020",
+    "teamSize": 65,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "ziffyhomes",
+    "name": "ZiffyHomes",
+    "batch": "Summer 2018",
+    "teamSize": 57,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Gurugram, HR, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "material-depot",
+    "name": "Material Depot",
+    "batch": "Winter 2022",
+    "teamSize": 50,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "onefin",
+    "name": "OneFin",
+    "batch": "Winter 2017",
+    "teamSize": 50,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "kodo",
+    "name": "Kodo",
+    "batch": "Winter 2021",
+    "teamSize": 45,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "MH, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "algotest",
+    "name": "AlgoTest",
+    "batch": "Summer 2022",
+    "teamSize": 40,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "algouniversity",
+    "name": "AlgoUniversity",
+    "batch": "Summer 2021",
+    "teamSize": 40,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "weekday",
+    "name": "Weekday",
+    "batch": "Winter 2021",
+    "teamSize": 38,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Fully Remote"
+    ],
+    "locations": "Bengaluru, KA, India; Remote",
+    "indiaFocused": true
+  },
+  {
+    "slug": "surebright",
+    "name": "SureBright",
+    "batch": "Summer 2024",
+    "teamSize": 35,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "New Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "landeed",
+    "name": "Landeed",
+    "batch": "Summer 2022",
+    "teamSize": 35,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Hyderabad, Telangana, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "rocketsdr",
+    "name": "RocketSDR",
+    "batch": "Winter 2021",
+    "teamSize": 30,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "gosats",
+    "name": "GoSats",
+    "batch": "Winter 2022",
+    "teamSize": 26,
+    "stage": "Growth",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "businessonbot",
+    "name": "BusinessOnBot",
+    "batch": "Winter 2021",
+    "teamSize": 25,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "betterhalf",
+    "name": "Betterhalf",
+    "batch": "Winter 2021",
+    "teamSize": 25,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "explorex",
+    "name": "Explorex",
+    "batch": "Summer 2020",
+    "teamSize": 25,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "fampay",
+    "name": "FamPay",
+    "batch": "Summer 2019",
+    "teamSize": 24,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "imt-care",
+    "name": "IMT Care",
+    "batch": "Winter 2022",
+    "teamSize": 23,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "MH, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "bolna-ai",
+    "name": "Bolna AI",
+    "batch": "Fall 2025",
+    "teamSize": 21,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "wifi-dabba-inc",
+    "name": "Wifi Dabba, Inc.",
+    "batch": "Winter 2017",
+    "teamSize": 21,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "superkalam",
+    "name": "SuperKalam",
+    "batch": "Winter 2023",
+    "teamSize": 20,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "inferedge",
+    "name": "InferEdge",
+    "batch": "Winter 2022",
+    "teamSize": 20,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "MH, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "neodocs",
+    "name": "Neodocs",
+    "batch": "Summer 2021",
+    "teamSize": 20,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "MH, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "infinity",
+    "name": "Infinity",
+    "batch": "Winter 2024",
+    "teamSize": 15,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "optifye-ai",
+    "name": "Optifye.ai",
+    "batch": "Winter 2025",
+    "teamSize": 12,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "New Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "primevault",
+    "name": "PrimeVault",
+    "batch": "Summer 2022",
+    "teamSize": 11,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Fully Remote"
+    ],
+    "locations": "Bengaluru, KA, India; Remote",
+    "indiaFocused": true
+  },
+  {
+    "slug": "apollo-3",
+    "name": "Apollo",
+    "batch": "Winter 2022",
+    "teamSize": 11,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "lab0",
+    "name": "Lab0",
+    "batch": "Spring 2026",
+    "teamSize": 10,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "coulomb-ai",
+    "name": "Coulomb AI",
+    "batch": "Summer 2021",
+    "teamSize": 10,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "kalam-labs",
+    "name": "Kalam Labs",
+    "batch": "Summer 2021",
+    "teamSize": 10,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "swadesh",
+    "name": "Swadesh",
+    "batch": "Summer 2019",
+    "teamSize": 10,
+    "stage": "Early",
+    "regions": [
+      "United States of America",
+      "India",
+      "America / Canada",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "New York City, NY, USA; New Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "infer",
+    "name": "Infer",
+    "batch": "Summer 2021",
+    "teamSize": 9,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "enerjazz",
+    "name": "Enerjazz",
+    "batch": "Summer 2021",
+    "teamSize": 9,
+    "stage": "Early",
+    "regions": [
+      "United States of America",
+      "India",
+      "America / Canada",
+      "South Asia"
+    ],
+    "locations": "San Francisco, CA, USA; Delhi, DL, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "cardboard",
+    "name": "Cardboard",
+    "batch": "Winter 2026",
+    "teamSize": 8,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "shortloop",
+    "name": "ShortLoop",
+    "batch": "Winter 2023",
+    "teamSize": 8,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "rivia-ai",
+    "name": "Rivia.AI",
+    "batch": "Summer 2021",
+    "teamSize": 5,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "frontpage",
+    "name": "FrontPage",
+    "batch": "Summer 2021",
+    "teamSize": 5,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "xpay",
+    "name": "xPay",
+    "batch": "Winter 2024",
+    "teamSize": 3,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Bengaluru, KA, India",
+    "indiaFocused": true
+  },
+  {
+    "slug": "clickpe",
+    "name": "ClickPe",
+    "batch": "Winter 2023",
+    "teamSize": 2,
+    "stage": "Early",
+    "regions": [
+      "India",
+      "South Asia",
+      "Remote",
+      "Partly Remote"
+    ],
+    "locations": "Surat, GJ, India",
+    "indiaFocused": true
+  }
+]

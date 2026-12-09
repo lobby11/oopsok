@@ -80,7 +80,7 @@ function extractMlLevel(rawTitle) {
   if (/(?<!technical\s)\bstaff\b/.test(t)) return 'Staff';
   if (/\b(senior|sr\.?)\b/.test(t)) return 'Senior';
   if (/\b(junior|jr\.?|entry|early career|associate)\b/.test(t)) return 'Entry / Junior';
-  return 'Standard';
+  return 'Mid / Standard';
 }
 
 export function extractMlSignals(rawTitle = '', jdText = '') {

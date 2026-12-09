@@ -1,0 +1,9 @@
+[
+  { "slug": "cred",     "company": "CRED",                  "indiaFocused": true,  "instance": "global" },
+  { "slug": "meesho",   "company": "Meesho",                "indiaFocused": true,  "instance": "global" },
+  { "slug": "paytm",    "company": "Paytm",                 "indiaFocused": true,  "instance": "global" },
+  { "slug": "zeta",     "company": "Zeta",                  "indiaFocused": true,  "instance": "global" },
+  { "slug": "spotify",  "company": "Spotify",               "indiaFocused": false, "instance": "global" },
+  { "slug": "palantir", "company": "Palantir Technologies", "indiaFocused": false, "instance": "global" },
+  { "slug": "pocketfm", "company": "Pocket FM",             "indiaFocused": true,  "instance": "global" }
+]

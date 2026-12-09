@@ -28,19 +28,17 @@ const DESIGN_FUZZY_AND_ABBREV = [
   [/\buiux\b/g, 'ui ux'],
   [/\buser interface\b/g, 'ui'],
   [/\buser experience\b/g, 'ux'],
-  [/\binteraction designer\b/g, 'ixd interaction designer'],
   [/\bixd\b/g, 'interaction designer'],
   [/\buxr\b/g, 'ux researcher'],
   [/\buxe\b/g, 'ux engineer'],
-  [/\bxd\b/g, 'experience designer'],
-  [/\bcdo\b/g, 'chief design officer'],
   [/\bui\s+ux\s+cum\s+product\s+designer\b/g, 'ui ux product designer'],
   [/\bui\s+ux\s+developer\b/g, 'ui ux designer'] // Misused title: almost always means designer
 ];
 
 const DESIGN_SENIORITY_PATTERNS = [
   { level: 'Intern', regex: /\b(intern|internship|trainee|apprentice)\b/gi },
-  { level: 'Executive', regex: /\b(chief design officer|vp of design|vp design|director,?\s*product design|director of design|head of design|head of brand|art director|design manager)\b/gi },
+  { level: 'Executive', regex: /\b(chief design officer|vp of design|vp design|director,?\s*product design|director of design|head of design|head of brand|creative director|art director)\b/gi },
+  { level: 'Manager', regex: /\b(design manager|product design manager|ux manager)\b/gi },
   { level: 'Principal', regex: /\b(principal|l7|l8)\b/gi },
   { level: 'Lead / Staff', regex: /\b(lead|staff|l6)\b/gi },
   { level: 'Senior', regex: /\b(senior|sr\.?|designer\s*iii|designer\s*3|iii|l5)\b/gi },
@@ -113,13 +111,26 @@ export function classifyDesignJob(rawTitle, jdText = '', dept = '') {
   const rawLower = (rawTitle || '').toLowerCase();
   const jdLower = (jdText || '').toLowerCase();
 
-  // Do not steal Engineering Managers or pure Software Engineers unless explicitly "Design Systems Engineer" / "UX Engineer" / "Design Engineer"
-  if (/\bengineering manager\b/i.test(normalized) || (/\bsoftware engineer\b/i.test(normalized) && !/\b(ux engineer|design engineer|design systems engineer)\b/i.test(normalized))) {
+  // Do not steal Engineering Managers or pure Software/Frontend/Backend/Fullstack engineers/developers
+  if (
+    /\bengineering manager\b/i.test(normalized) ||
+    (/\b(software|frontend|front-end|backend|back-end|fullstack|full-stack)\s+(engineer|developer)\b/i.test(normalized) &&
+      !/\b(ux engineer|design engineer|design systems engineer)\b/i.test(normalized))
+  ) {
     return null;
   }
 
+  // Disambiguate "CDO" (Chief Design Officer vs Chief Data Officer / Chief Digital Officer)
+  if (/\bcdo\b/i.test(normalized)) {
+    const designCdoSignals = (jdLower.match(/\b(figma|design systems?|ux|ui|product design|brand design|user experience|creative)\b/g) || []).length;
+    const otherCdoSignals = (jdLower.match(/\b(data governance|data strategy|analytics|data warehouse|digital transformation|marketing)\b/g) || []).length;
+    if (otherCdoSignals > designCdoSignals || (designCdoSignals === 0 && !/\bdesign\b/i.test(normalized))) {
+      return null;
+    }
+  }
+
   // Must match a design/UX/UI/research/art-direction signal
-  if (!/\b(designer|design|ux|ui|ixd|information architect|ux researcher|user researcher|content designer|ux writer|art director|head of brand)\b/i.test(normalized)) {
+  if (!/\b(designer|design|ux|ui|ixd|cdo|information architect|ux researcher|user researcher|content designer|ux writer|creative director|art director|head of brand)\b/i.test(normalized)) {
     return null;
   }
 
@@ -242,8 +253,8 @@ export function classifyDesignJob(rawTitle, jdText = '', dept = '') {
     };
   }
 
-  // 8. Visual / Brand / Production / Art Director
-  if (/\b(brand designer|production designer|art director|head of brand)\b/i.test(normalized)) {
+  // 8. Visual / Brand / Production / Art Director / Creative Director
+  if (/\b(brand designer|production designer|creative director|art director|head of brand)\b/i.test(normalized)) {
     return {
       category: 'DESIGN',
       canonicalRole: 'visual_brand_graphic',
@@ -284,12 +295,12 @@ export function classifyDesignJob(rawTitle, jdText = '', dept = '') {
     };
   }
 
-  // Fallback for generic "Digital Designer"
-  if (/\bdigital designer\b/i.test(normalized)) {
+  // Fallback for generic "Digital Designer", "Design Lead", "Design Manager", or Executive "CDO"
+  if (/\b(digital designer|design lead|design manager|cdo)\b/i.test(normalized)) {
     return {
       category: 'DESIGN',
-      canonicalRole: 'ui_ux_design',
-      subCategory: 'UI/UX Designer',
+      canonicalRole: /\bcdo\b/i.test(normalized) ? 'product_design' : 'ui_ux_design',
+      subCategory: /\bdesign lead\b/i.test(normalized) ? 'Design Lead' : (/\bdesign manager\b/i.test(normalized) ? 'Design Manager' : 'UI/UX Designer'),
       roleLevel,
       domains: specializations,
       secondaryRoles: [],

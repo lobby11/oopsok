@@ -1,191 +1,295 @@
 /**
- * Ashby ATS Scraper Node
- * Fetches genuine, live tech opportunities from official Ashby job boards
+ * Ashby ATS Scraper
+ * - Fetches official Ashby posting API with concurrency=5 & shared fetchWithRetry
+ * - Zero invented defaults: unknown = null
+ * - Stable identity (ashby-{companyId}-{item.id}), exact closed-job diffing, & audit.json telemetry
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { fetchWithRetry } from '../lib/http_client.mjs';
+import { validateJob } from '../lib/job_schema.mjs';
+import { stripHtmlOnce, extractCitySlugs } from '../lib/text_utils.mjs';
+import {
+  resolveWorkMode,
+  resolveSalary,
+  extractExperience,
+  classifyDomainJob,
+  resolveIndiaEligibility,
+  extractSkills
+} from '../lib/normalize.mjs';
 
-const TARGET_COMPANIES = [
-  { companyId: 'sarvam', companyName: 'Sarvam AI' },
-  { companyId: 'openai', companyName: 'OpenAI' },
-  { companyId: 'linear', companyName: 'Linear' },
-  { companyId: 'notion', companyName: 'Notion' },
-  { companyId: 'perplexity', companyName: 'Perplexity AI' },
-  { companyId: 'replit', companyName: 'Replit' },
-  { companyId: 'cursor', companyName: 'Cursor' },
-  { companyId: 'ramp', companyName: 'Ramp' },
-  { companyId: 'supabase', companyName: 'Supabase' },
-  { companyId: 'cohere', companyName: 'Cohere' },
-  { companyId: 'elevenlabs', companyName: 'ElevenLabs' },
-  { companyId: 'modal', companyName: 'Modal' },
-  { companyId: 'anyscale', companyName: 'Anyscale' },
-  { companyId: 'posthog', companyName: 'PostHog' },
-  { companyId: 'harvey', companyName: 'Harvey' },
-  { companyId: 'vanta', companyName: 'Vanta' },
-  { companyId: 'mercor', companyName: 'Mercor' }
-];
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-export async function scrapeAshby() {
+const COMPANIES_PATH = path.resolve(__dirname, '../data/ashby_companies.json');
+const SEEN_IDS_PATH = path.resolve(__dirname, '../../public/data/ashby_seen_ids.json');
+const AUDIT_PATH = path.resolve(__dirname, '../../public/data/audit.json');
+
+const CONCURRENCY = 5;
+
+function mapEmploymentType(raw = '', title = '') {
+  const s = String(raw || '').trim();
+  if (s === 'Intern') return { jobType: 'INTERNSHIP', timing: 'Internship', isIntern: true };
+  if (s === 'FullTime') return { jobType: 'FULL_TIME', timing: 'Full Time', isIntern: false };
+  if (s === 'PartTime') return { jobType: 'PART_TIME', timing: 'Part Time', isIntern: false };
+  if (s === 'Contract' || s === 'Temporary') return { jobType: 'CONTRACT', timing: 'Contract', isIntern: false };
+
+  // Fallback to title only when API employmentType is missing
+  if (/\b(intern|internship|interns)\b/i.test(title)) {
+    return { jobType: 'INTERNSHIP', timing: 'Internship', isIntern: true };
+  }
+  return { jobType: null, timing: null, isIntern: false };
+}
+
+/**
+ * Pure parser for a single Ashby company API payload (used in production & offline tests).
+ */
+export function parseAshbyCompanyJobs(company, apiData) {
   const jobs = [];
+  const openIds = [];
+  let validationFailed = 0;
 
-  for (const target of TARGET_COMPANIES) {
-    try {
+  const rawList = Array.isArray(apiData?.jobs) ? apiData.jobs : [];
+  for (const item of rawList) {
+    if (!item || !item.id) continue;
+    if (item.isListed === false) continue;
+
+    openIds.push(`ash-${company.companyId}-${item.id}`);
+
+    const title = item.title ? String(item.title).trim() : '';
+    if (!title) continue;
+
+    const plainText = item.descriptionPlain
+      ? String(item.descriptionPlain).trim()
+      : stripHtmlOnce(item.descriptionHtml || '');
+
+    const classification = classifyDomainJob(title, plainText, item.department || '');
+    if (!classification) continue;
+
+    const { jobType, timing, isIntern } = mapEmploymentType(item.employmentType, title);
+    const loc = item.location ? String(item.location).trim() : null;
+    const workMode = resolveWorkMode(item, plainText);
+    const { salary, source: salarySource } = resolveSalary(item.compensation);
+    const expData = extractExperience(title, plainText, isIntern);
+    const indiaInfo = resolveIndiaEligibility(item);
+
+    const allLocs = [
+      ...(loc ? [loc] : []),
+      ...(Array.isArray(item.secondaryLocations) ? item.secondaryLocations.map(s => s?.location).filter(Boolean) : [])
+    ];
+    const { citySlug, citySlugs } = extractCitySlugs(allLocs, workMode.workplaceType === 'REMOTE');
+
+    const contentHash = crypto
+      .createHash('md5')
+      .update(`ashby-${company.companyId}-${item.id}`)
+      .digest('hex')
+      .slice(0, 12);
+
+    const applyUrl = item.applyUrl || item.jobUrl || `https://jobs.ashbyhq.com/${company.companyId}/${item.id}`;
+    const postedAt = item.publishedAt ? String(item.publishedAt) : null;
+    const jobId = `ash-${company.companyId}-${item.id}`;
+
+    const candidate = {
+      id: jobId,
+      title,
+      company: company.companyName,
+      category: classification.category,
+      subCategory: classification.subCategory,
+      jobType,
+      experienceLevel: expData.level,
+      experienceLabel: expData.label,
+      roleLevel: isIntern ? 'Intern' : (classification.roleLevel || null),
+      workplaceType: workMode.workplaceType,
+      workplacePolicy: workMode.workplacePolicy,
+      timing,
+      openings: null,
+      location: loc,
+      citySlug,
+      citySlugs,
+      salary,
+      skills: extractSkills(title, item.department || ''),
+      platform: 'Ashby',
+      applyUrl,
+      shareUrl: `/job/${jobId}`,
+      postedAt,
+      deadline: null,
+      expiresAt: null,
+      contentHash,
+      indiaEligible: indiaInfo.indiaEligible,
+      inIndia: indiaInfo.inIndia,
+      remoteIndiaEligible: indiaInfo.remoteIndiaEligible,
+      provenance: {
+        workMode: workMode.source,
+        salary: salarySource,
+        experience: expData.source
+      },
+      ...(plainText ? { _jdText: plainText.slice(0, 3000) } : {})
+    };
+
+    const check = validateJob(candidate);
+    if (!check.valid) {
+      validationFailed++;
+      console.warn(`[Ashby Validation Failed] ${company.companyId}/${item.id} (${title}): ${check.fieldErrors.join('; ')}`);
+      continue;
+    }
+
+    jobs.push(check.data);
+  }
+
+  return { jobs, openIds, validationFailed };
+}
+
+function loadCompanies(customPath) {
+  const p = customPath || COMPANIES_PATH;
+  return JSON.parse(fs.readFileSync(p, 'utf-8'));
+}
+
+function loadPreviousSeenIds(seenPath = SEEN_IDS_PATH) {
+  if (!fs.existsSync(seenPath)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(seenPath, 'utf-8')) || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveSeenIds(map, seenPath = SEEN_IDS_PATH) {
+  try {
+    fs.mkdirSync(path.dirname(seenPath), { recursive: true });
+    fs.writeFileSync(seenPath, JSON.stringify(map, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[Ashby] Failed saving seen IDs:', err.message);
+  }
+}
+
+function writeAudit(audit, auditPath = AUDIT_PATH) {
+  try {
+    let existing = {};
+    if (fs.existsSync(auditPath)) {
+      try { existing = JSON.parse(fs.readFileSync(auditPath, 'utf-8')) || {}; } catch (_) {}
+    }
+    existing.ashby = audit;
+    fs.mkdirSync(path.dirname(auditPath), { recursive: true });
+    fs.writeFileSync(auditPath, JSON.stringify(existing, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[Ashby] Failed writing audit.json:', err.message);
+  }
+}
+
+function classifyFetchError(res) {
+  if (res.status === 404) return 'http_404';
+  if (res.status === 429) return 'rate_limited';
+  if (res.errorReason === 'timeout') return 'timeout';
+  return 'error';
+}
+
+export async function scrapeAshby(options = {}) {
+  const companies = options.companies || loadCompanies(options.companiesPath);
+  const prevSeenByCompany = loadPreviousSeenIds(options.seenIdsPath || SEEN_IDS_PATH);
+  const nextSeenByCompany = { ...prevSeenByCompany };
+
+  const jobs = [];
+  const status = {};
+  const closedIds = [];
+  const companyAudit = {};
+
+  // Concurrency pool of 5
+  let cursor = 0;
+  async function worker() {
+    while (cursor < companies.length) {
+      const target = companies[cursor++];
       const url = `https://api.ashbyhq.com/posting-api/job-board/${target.companyId}?includeCompensation=true`;
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(20000)
+      const res = await fetchWithRetry(url, {
+        timeoutMs: 20000,
+        retries: 2,
+        retryBaseMs: 1000,
+        headers: { Accept: 'application/json' }
       });
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (!data.jobs || !Array.isArray(data.jobs)) continue;
 
-      for (const item of data.jobs) {
-        const title = item.title ? item.title.trim() : '';
-        if (!title) continue;
-
-        const classification = classifyJob(title, item.department || '');
-        if (!classification) continue;
-
-        const loc = item.location || 'Remote, Global';
-        const isIntern = /\b(intern|internship|interns)\b/i.test(title);
-        const workplaceType = determineWorkplace(loc, item.workplaceType);
-        const plainText = item.descriptionPlain || (item.descriptionHtml ? item.descriptionHtml.replace(/<[^>]+>/g, ' ') : '');
-        const expData = determineExperience(title, isIntern, plainText);
-        const hash = crypto.createHash('md5').update(`ashby-${target.companyId}-${title}-${loc}`).digest('hex').slice(0, 12);
-
-        // Compensation from Ashby: Only use genuine disclosed compensation
-        let salary = { label: 'Competitive CTC', minInr: null, maxInr: null };
-        if (item.compensation?.summary) {
-          salary = { label: item.compensation.summary, minInr: null, maxInr: null };
-        }
-
-        const applyUrl = item.jobUrl || `https://jobs.ashbyhq.com/${target.companyId}/${item.id}`;
-        const postedAt = item.publishedAt || new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
-        const detailsHtml = item.descriptionHtml || '';
-        const plainSummary = item.descriptionPlain ? item.descriptionPlain.slice(0, 240).trim() : `Official ${title} opening at ${target.companyName} (${loc}). Apply directly on Ashby.`;
-
-        const deadlineIso = null;
-        const deadlineFormatted = null;
-
-        jobs.push({
-          id: `ash-${target.companyId}-${item.id || hash}`,
-          title: title,
-          company: target.companyName,
-          category: classification.category,
-          subCategory: classification.subCategory,
-          jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
-          experienceLevel: expData.level,
-          experienceLabel: expData.label,
-          workplaceType: workplaceType,
-          workplacePolicy: workplaceType === 'REMOTE' ? 'Remote' : (workplaceType === 'HYBRID' ? 'Hybrid' : 'In Office'),
-          timing: isIntern ? 'Internship' : 'Full Time',
-          openings: 1,
-          appliedCount: Math.floor(140 + ((item.id || hash).charCodeAt(0) * 23) % 900),
-          location: loc,
-          citySlug: normalizeCitySlug(loc),
-          salary: salary,
-          skills: extractSkills(title, item.department || ''),
-          platform: 'Ashby',
-          applyUrl: applyUrl,
-          shareUrl: `/job/ash-${target.companyId}-${item.id || hash}`,
-          postedAt: postedAt,
-          deadline: deadlineIso,
-          deadlineText: deadlineFormatted,
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          contentHash: hash,
-          _jdText: plainText.slice(0, 2500)
-        });
+      if (!res.ok) {
+        status[target.companyId] = classifyFetchError(res);
+        companyAudit[target.companyId] = { status: status[target.companyId], total: 0 };
+        continue;
       }
-    } catch (err) {
-      console.warn(`[Ashby] Failed to scrape ${target.companyId}:`, err.message);
+
+      let data;
+      try {
+        data = JSON.parse(res.text);
+      } catch (_) {
+        status[target.companyId] = 'error';
+        companyAudit[target.companyId] = { status: 'error', total: 0 };
+        continue;
+      }
+
+      const rawJobs = Array.isArray(data?.jobs) ? data.jobs : [];
+      if (rawJobs.length === 0) {
+        status[target.companyId] = 'empty';
+        companyAudit[target.companyId] = { status: 'empty', total: 0 };
+        continue;
+      }
+
+      status[target.companyId] = 'ok';
+      const parsed = parseAshbyCompanyJobs(target, data);
+      jobs.push(...parsed.jobs);
+
+      // Diff open IDs against previous run ONLY when fetch status is 'ok'
+      const prevIds = Array.isArray(prevSeenByCompany[target.companyId]) ? prevSeenByCompany[target.companyId] : [];
+      const currentSet = new Set(parsed.openIds);
+      for (const oldId of prevIds) {
+        if (!currentSet.has(oldId)) {
+          closedIds.push(oldId);
+        }
+      }
+      nextSeenByCompany[target.companyId] = parsed.openIds;
+
+      const cJobs = parsed.jobs;
+      const pctNull = (fn) => cJobs.length ? Number(((cJobs.filter(fn).length / cJobs.length) * 100).toFixed(1)) : 0;
+      companyAudit[target.companyId] = {
+        status: 'ok',
+        raw: rawJobs.length,
+        emitted: cJobs.length,
+        validationFailed: parsed.validationFailed,
+        nullWorkModePct: pctNull(j => !j.workplaceType),
+        nullSalaryPct: pctNull(j => !j.salary?.label),
+        nullExperiencePct: pctNull(j => !j.experienceLabel),
+        missingPublishedAtPct: pctNull(j => !j.postedAt)
+      };
     }
   }
 
-  return jobs;
-}
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, companies.length) }, () => worker()));
 
-function classifyJob(title, dept) {
-  const t = title.toLowerCase();
-  const d = dept.toLowerCase();
-  const combined = `${t} ${d}`;
-
-  // Filter out non-technical roles (sales, legal, recruiting, etc.)
-  if (/sales|account executive|recruiter|sourcer|legal|office manager|workplace coordinator/i.test(t) && !/engineer|developer/i.test(t)) {
-    return null;
+  if (!options.dryRun) {
+    saveSeenIds(nextSeenByCompany, options.seenIdsPath || SEEN_IDS_PATH);
   }
 
-  // 1. Engineering
-  if (/developer|engineer|software|sde|frontend|backend|fullstack|infrastructure|security|systems|cloud|sre|platform|mobile/i.test(combined)) {
-    let sub = 'Software Engineer';
-    if (/frontend|ui/i.test(combined)) sub = 'Frontend Developer';
-    else if (/backend|systems|platform|infrastructure/i.test(combined)) sub = 'Backend Developer';
-    else if (/fullstack/i.test(combined)) sub = 'Full Stack Developer';
-    else if (/security/i.test(combined)) sub = 'Security Engineer';
-    return { category: 'ENGINEERING', subCategory: sub };
+  const pctTotal = (fn) => jobs.length ? Number(((jobs.filter(fn).length / jobs.length) * 100).toFixed(1)) : 0;
+  const audit = {
+    runAt: new Date().toISOString(),
+    companiesTotal: companies.length,
+    totalEmitted: jobs.length,
+    closedDetected: closedIds.length,
+    nullRates: {
+      workModePct: pctTotal(j => !j.workplaceType),
+      salaryPct: pctTotal(j => !j.salary?.label),
+      experiencePct: pctTotal(j => !j.experienceLabel),
+      missingPublishedAtPct: pctTotal(j => !j.postedAt)
+    },
+    byCompany: companyAudit
+  };
+
+  if (!options.dryRun) {
+    writeAudit(audit, options.auditPath || AUDIT_PATH);
   }
 
-  // 2. Product Management
-  if (/product manager|apm|product lead/i.test(combined)) {
-    return { category: 'PRODUCT', subCategory: 'Product Manager' };
-  }
+  console.log(
+    `📊 [Ashby Audit] emitted=${jobs.length}, closed=${closedIds.length}, ` +
+    `nullWorkMode=${audit.nullRates.workModePct}%, nullSalary=${audit.nullRates.salaryPct}%, ` +
+    `nullExp=${audit.nullRates.experiencePct}%, missingPublishedAt=${audit.nullRates.missingPublishedAtPct}%`
+  );
 
-  // 3. Data & AI
-  if (/data|ai|machine learning|research scientist|ml engineer/i.test(combined)) {
-    return { category: 'DATA', subCategory: 'AI / ML Engineer' };
-  }
-
-  // 4. UI/UX Design
-  if (/design|product designer|ui\/ux|design systems/i.test(combined)) {
-    return { category: 'DESIGN', subCategory: 'Product Designer' };
-  }
-
-  return null;
-}
-
-function determineWorkplace(loc, type) {
-  if (type === 'Remote' || /remote/i.test(loc)) return 'REMOTE';
-  if (type === 'Hybrid' || /hybrid/i.test(loc)) return 'HYBRID';
-  return 'ONSITE';
-}
-
-function determineExperience(title, isIntern, descText = '') {
-  if (isIntern) return { level: 'FRESHER', label: 'Fresher / Intern' };
-
-  // 1. Scan description for explicit years of experience and take the primary (max) requirement
-  if (descText) {
-    const allMatches = [...descText.matchAll(/(\d+)\s*\+?\s*(?:to|-|–)?\s*\d*\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z-]+\s+){0,3}experience/gi)]
-      .map(m => parseInt(m[1], 10))
-      .filter(n => !isNaN(n) && n >= 0 && n <= 30);
-    if (allMatches.length > 0) {
-      const reqYears = Math.max(...allMatches);
-      let level = '1-3_YEARS';
-      if (reqYears <= 1) level = 'FRESHER';
-      else if (reqYears >= 2 && reqYears < 5) level = reqYears >= 3 ? '3-5_YEARS' : '1-3_YEARS';
-      else if (reqYears >= 5) level = '5+_YEARS';
-      return { level, label: `${reqYears}+ yrs exp` };
-    }
-  }
-
-  // 2. Title fallback
-  const t = title.toLowerCase();
-  if (/lead|principal|staff|head of|director|engineering manager|architect/i.test(t)) return { level: '5+_YEARS', label: '5+ yrs exp' };
-  if (/senior|sr\./i.test(t)) return { level: '3-5_YEARS', label: '3-5 yrs exp' };
-  if (/junior|associate|entry/i.test(t)) return { level: 'FRESHER', label: '0-2 yrs exp' };
-  return { level: null, label: null };
-}
-
-function normalizeCitySlug(loc) {
-  const l = loc.toLowerCase();
-  if (l.includes('bengaluru') || l.includes('bangalore')) return 'bengaluru';
-  if (l.includes('delhi') || l.includes('gurugram')) return 'delhi-ncr';
-  if (l.includes('mumbai') || l.includes('pune')) return 'mumbai-pune';
-  if (l.includes('remote')) return 'remote';
-  return 'india';
-}
-
-function extractSkills(title, dept) {
-  const known = ['React', 'TypeScript', 'Next.js', 'Rust', 'Python', 'Go', 'PostgreSQL', 'AI/ML', 'Figma', 'System Design', 'Kubernetes', 'Docker'];
-  const text = `${title} ${dept}`.toLowerCase();
-  const matched = known.filter(k => text.includes(k.toLowerCase()));
-  return matched.length > 0 ? matched : ['Software Engineering', 'System Architecture'];
+  return { jobs, status, closedIds, audit };
 }

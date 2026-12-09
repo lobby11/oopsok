@@ -164,14 +164,22 @@ export function isTopCompanyCareerLastHour(job, nowMs = Date.now()) {
   return ageMs >= 0 && ageMs <= 90 * 60 * 1000;
 }
 
+export function isPaidIndiaInternOrFresher(job) {
+  const isInternOrFresher = job.jobType === 'INTERNSHIP' || job.experienceLevel === 'FRESHER';
+  const isIndiaReachable = job.inIndia === true || job.remoteIndiaEligible === true || isIndianOpportunity(job);
+  const isPaid = Boolean(job.salary && job.salary.label && !/^unpaid$/i.test(String(job.salary.label).trim()));
+  return isInternOrFresher && isIndiaReachable && isPaid;
+}
+
 export function computeRankTier(job, nowMs = Date.now()) {
-  if (isTopCompanyCareerLastHour(job, nowMs)) return 0;
-  if (job.platform === 'Internshala') return 6;
-  if (job.platform === 'Naukri') return 5;
-  if (isIndianOpportunity(job) || job.platform === 'Unstop') return 1;
-  if (isRemoteIndiaEligible(job)) return 2;
-  if (isEarlyCareer(job)) return 3;
-  return 4;
+  if (isPaidIndiaInternOrFresher(job)) return 0;
+  if (isTopCompanyCareerLastHour(job, nowMs)) return 1;
+  if (job.platform === 'Internshala') return 7;
+  if (job.platform === 'Naukri' || job.platform === 'Discovered') return 6;
+  if (isIndianOpportunity(job) || job.platform === 'Unstop') return 2;
+  if (isRemoteIndiaEligible(job)) return 3;
+  if (isEarlyCareer(job)) return 4;
+  return 5;
 }
 
 /**

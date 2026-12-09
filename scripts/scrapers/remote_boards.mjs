@@ -2,7 +2,7 @@
  * Incremental Remote Boards Scraper (We Work Remotely, Himalayas, Working Nomads)
  * - First run for a new website: extracts postings from the last 12 hours.
  * - Subsequent runs: extracts postings from the last 1 hour.
- * - State persisted in public/data/source_windows.json (gitignored).
+ * - State persisted in public/data/source_windows.json (gitignored) + Supabase sync.
  */
 
 import fs from 'node:fs';
@@ -14,13 +14,17 @@ import {
   loadSourceWindowsFromSupabase,
   saveSourceWindowsToSupabase
 } from '../lib/supabase.mjs';
+import { fetchWithRetry } from '../lib/http_client.mjs';
+import { validateJob } from '../lib/job_schema.mjs';
+import { classifyDomainJob, resolveIndiaEligibility } from '../lib/normalize.mjs';
+import { extractWholeWordSkills } from '../lib/text_utils.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WINDOWS_PATH = path.resolve(__dirname, '../../public/data/source_windows.json');
 
-const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
-const ONE_HOUR_MS = 1 * 60 * 60 * 1000;
+const FIRST_RUN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;  // 7 days on first run
+const SUBSEQUENT_WINDOW_MS = 24 * 60 * 60 * 1000;    // 24 hours on subsequent runs so India-eligible remote jobs aren't missed
 
 async function loadWindows() {
   if (isSupabaseWriteEnabled()) {
@@ -30,7 +34,7 @@ async function loadWindows() {
   if (!fs.existsSync(WINDOWS_PATH)) return {};
   try {
     return JSON.parse(fs.readFileSync(WINDOWS_PATH, 'utf-8')) || {};
-  } catch (e) {
+  } catch {
     return {};
   }
 }
@@ -41,15 +45,6 @@ async function saveWindows(windows) {
   if (isSupabaseWriteEnabled()) {
     await saveSourceWindowsToSupabase(windows);
   }
-}
-
-async function fetchUrl(url, timeoutMs = 15000) {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OOPSOK/1.0)' },
-    signal: AbortSignal.timeout(timeoutMs)
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.text();
 }
 
 function decodeXml(str) {
@@ -66,26 +61,6 @@ function decodeXml(str) {
     .trim();
 }
 
-function classifyRemoteRole(title, extra = '') {
-  const combined = `${title} ${extra}`.toLowerCase();
-  if (/sales|account executive|receptionist|nurse|teacher|customer support|telemarketer|bookkeeper|recruiter/i.test(title) && !/engineer|developer|product|design|ai|ml|data/i.test(title)) {
-    return null;
-  }
-  if (/ai|ml|machine learning|llm|prompt engineer|data scientist|nlp|computer vision/i.test(combined)) {
-    return { category: 'ML_AI', subCategory: 'AI / ML Engineer' };
-  }
-  if (/designer|ui\/ux|ux|product design/i.test(combined)) {
-    return { category: 'DESIGN', subCategory: 'Product Designer' };
-  }
-  if (/product manager|product lead|apm|product owner/i.test(combined)) {
-    return { category: 'PRODUCT', subCategory: 'Product Manager' };
-  }
-  if (/developer|engineer|software|frontend|backend|fullstack|full-stack|devops|cloud|sre|qa|mobile|ios|android|python|react|node|golang|rust/i.test(combined)) {
-    return { category: 'ENGINEERING', subCategory: 'Software Engineer' };
-  }
-  return null;
-}
-
 function getTag(xml, tag) {
   const m = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
   return m ? decodeXml(m[1]) : '';
@@ -96,10 +71,9 @@ export async function scrapeRemoteBoards() {
   const nowIso = new Date(now).toISOString();
   const windows = await loadWindows();
   const jobs = [];
+  let failedSources = 0;
 
-  const getWindowMs = (sourceKey) => {
-    return windows[sourceKey] ? ONE_HOUR_MS : TWELVE_HOURS_MS;
-  };
+  const getWindowMs = (sourceKey) => (windows[sourceKey] ? SUBSEQUENT_WINDOW_MS : FIRST_RUN_WINDOW_MS);
 
   const markRan = (sourceKey) => {
     if (!windows[sourceKey]) {
@@ -109,11 +83,13 @@ export async function scrapeRemoteBoards() {
     }
   };
 
-  // 1. We Work Remotely (RSS)
+  // 1. We Work Remotely (RSS — verified <region>, <skills>, <type>, <category> tags exist)
   try {
     const windowMs = getWindowMs('WeWorkRemotely');
-    const xml = await fetchUrl('https://weworkremotely.com/remote-jobs.rss');
-    const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
+    const res = await fetchWithRetry('https://weworkremotely.com/remote-jobs.rss', { timeoutMs: 15000, retries: 2 });
+    if (!res.ok) throw new Error(`HTTP ${res.status} (${res.errorReason})`);
+
+    const items = res.text.match(/<item>[\s\S]*?<\/item>/gi) || [];
     let count = 0;
 
     for (const itemXml of items) {
@@ -121,26 +97,44 @@ export async function scrapeRemoteBoards() {
       const pubMs = pubStr ? new Date(pubStr).getTime() : NaN;
       if (isNaN(pubMs) || (now - pubMs) > windowMs || pubMs > now + 60 * 60 * 1000) continue;
 
+      const expStr = getTag(itemXml, 'expires_at');
+      const expMs = expStr ? Date.parse(expStr) : NaN;
+      if (!isNaN(expMs) && expMs < now) continue; // Drop expired listing
+      const deadline = !isNaN(expMs) ? new Date(expMs).toISOString() : null;
+
       const rawTitle = getTag(itemXml, 'title');
       const link = getTag(itemXml, 'link');
-      const region = getTag(itemXml, 'region') || 'Remote, Worldwide';
+      const region = getTag(itemXml, 'region') || null;
       const categoryTag = getTag(itemXml, 'category');
       const skillsTag = getTag(itemXml, 'skills');
       const typeTag = getTag(itemXml, 'type');
 
       if (!rawTitle || !link) continue;
-      // WWR titles are usually "Company: Role Title"
-      const colonIdx = rawTitle.indexOf(':');
-      const company = colonIdx > 0 ? rawTitle.slice(0, colonIdx).trim() : 'Remote Employer';
-      const title = colonIdx > 0 ? rawTitle.slice(colonIdx + 1).trim() : rawTitle;
 
-      const cls = classifyRemoteRole(title, `${categoryTag} ${skillsTag}`);
+      const { indiaEligible, remoteIndiaEligible } = resolveIndiaEligibility({
+        location: region || '',
+        isRemote: true
+      });
+      if (indiaEligible === false) continue;
+
+      const colonIdx = rawTitle.indexOf(':');
+      let company = null;
+      let title = rawTitle;
+      if (colonIdx > 0) {
+        company = rawTitle.slice(0, colonIdx).trim();
+        title = rawTitle.slice(colonIdx + 1).trim();
+      } else {
+        console.warn(`[WeWorkRemotely] Missing ":" separator in title "${rawTitle}" — setting company=null`);
+      }
+
+      const rawSkills = skillsTag ? skillsTag.split(',').map(s => s.trim()).filter(Boolean) : [];
+      const cls = classifyDomainJob(title, categoryTag, rawSkills);
       if (!cls) continue;
 
-      const isIntern = /\bintern(ship)?\b/i.test(title) || /intern/i.test(typeTag);
-      const hash = crypto.createHash('md5').update(`wwr-${company}-${title}`).digest('hex').slice(0, 12);
+      const isIntern = /\b(intern|internship)\b/i.test(title) || /intern/i.test(typeTag);
+      const hash = crypto.createHash('md5').update(`wwr-${link}`).digest('hex').slice(0, 12);
 
-      jobs.push({
+      const job = {
         id: `wwr-${hash}`,
         title,
         company,
@@ -148,32 +142,47 @@ export async function scrapeRemoteBoards() {
         subCategory: cls.subCategory,
         jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
         experienceLevel: isIntern ? 'FRESHER' : null,
-        experienceLabel: isIntern ? 'Fresher / Intern' : null,
+        experienceLabel: isIntern ? 'Internship' : null,
+        roleLevel: isIntern ? 'Intern' : null,
         workplaceType: 'REMOTE',
+        workplacePolicy: 'Remote',
+        timing: isIntern ? 'Internship' : 'Full Time',
         location: region,
         citySlug: 'remote',
-        salary: { label: null, minInr: null, maxInr: null },
-        skills: skillsTag ? skillsTag.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5) : [],
+        citySlugs: ['remote'],
+        salary: null,
+        openings: null,
+        skills: extractWholeWordSkills(rawSkills, title, 6),
         platform: 'WeWorkRemotely',
         applyUrl: link,
         shareUrl: `/job/wwr-${hash}`,
         postedAt: new Date(pubMs).toISOString(),
-        expiresAt: new Date(pubMs + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        deadline,
+        expiresAt: deadline,
+        indiaEligible: indiaEligible ?? null,
+        remoteIndiaEligible,
         contentHash: hash
-      });
+      };
+
+      const { valid } = validateJob(job);
+      if (!valid) continue;
+      jobs.push(job);
       count++;
     }
     markRan('WeWorkRemotely');
     console.log(`   [WeWorkRemotely] Window=${windowMs / 3600000}h -> ${count} fresh roles`);
   } catch (err) {
+    failedSources++;
     console.warn('[WeWorkRemotely] Scraper notice:', err.message);
   }
 
   // 2. Himalayas (Public JSON API)
   try {
     const windowMs = getWindowMs('Himalayas');
-    const raw = await fetchUrl('https://himalayas.app/jobs/api?limit=50');
-    const data = JSON.parse(raw);
+    const res = await fetchWithRetry('https://himalayas.app/jobs/api?limit=50', { timeoutMs: 15000, retries: 2 });
+    if (!res.ok) throw new Error(`HTTP ${res.status} (${res.errorReason})`);
+
+    const data = JSON.parse(res.text);
     const items = data.jobs || [];
     let count = 0;
 
@@ -181,27 +190,35 @@ export async function scrapeRemoteBoards() {
       const pubMs = typeof item.pubDate === 'number' ? item.pubDate * 1000 : new Date(item.pubDate).getTime();
       if (isNaN(pubMs) || (now - pubMs) > windowMs || pubMs > now + 60 * 60 * 1000) continue;
 
-      const title = (item.title || '').trim();
-      const company = (item.companyName || '').trim();
-      const applyUrl = item.applicationLink || item.guid;
-      if (!title || !company || !applyUrl) continue;
+      const expMs = item.expiryDate ? item.expiryDate * 1000 : NaN;
+      if (!isNaN(expMs) && expMs < now) continue; // Drop expired listing
+      const deadline = !isNaN(expMs) ? new Date(expMs).toISOString() : null;
 
-      const cls = classifyRemoteRole(title, (item.categories || []).join(' '));
+      const title = (item.title || '').trim();
+      const company = (item.companyName || '').trim() || null;
+      const applyUrl = item.applicationLink || item.guid;
+      if (!title || !applyUrl) continue;
+
+      const locArr = Array.isArray(item.locationRestrictions) ? item.locationRestrictions.filter(Boolean) : [];
+      const locStr = locArr.length > 0 ? locArr.slice(0, 3).join(', ') : null;
+      const { indiaEligible, remoteIndiaEligible } = resolveIndiaEligibility({
+        location: locStr || '',
+        isRemote: true
+      });
+      if (indiaEligible === false) continue;
+
+      const cls = classifyDomainJob(title, '', item.categories || []);
       if (!cls) continue;
 
-      const isIntern = /\bintern(ship)?\b/i.test(title) || /intern/i.test(item.employmentType || '');
-      const hash = crypto.createHash('md5').update(`him-${company}-${title}`).digest('hex').slice(0, 12);
+      const isIntern = /\b(intern|internship)\b/i.test(title) || /intern/i.test(item.employmentType || '');
+      const hash = crypto.createHash('md5').update(`him-${applyUrl}`).digest('hex').slice(0, 12);
 
-      let salary = { label: null, minInr: null, maxInr: null };
+      let salary = null;
       if (item.minSalary && item.maxSalary && item.currency) {
         salary = { label: `${item.currency} ${Math.round(item.minSalary / 1000)}k - ${Math.round(item.maxSalary / 1000)}k`, minInr: null, maxInr: null };
       }
 
-      const locList = Array.isArray(item.locationRestrictions) && item.locationRestrictions.length > 0
-        ? item.locationRestrictions.slice(0, 3).join(', ')
-        : 'Remote, Worldwide';
-
-      jobs.push({
+      const job = {
         id: `him-${hash}`,
         title,
         company,
@@ -210,32 +227,47 @@ export async function scrapeRemoteBoards() {
         subCategory: cls.subCategory,
         jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
         experienceLevel: isIntern ? 'FRESHER' : null,
-        experienceLabel: isIntern ? 'Fresher / Intern' : (Array.isArray(item.seniority) && item.seniority[0] ? item.seniority[0] : null),
+        experienceLabel: isIntern ? 'Internship' : (Array.isArray(item.seniority) && item.seniority[0] ? item.seniority[0] : null),
+        roleLevel: isIntern ? 'Intern' : null,
         workplaceType: 'REMOTE',
-        location: locList,
+        workplacePolicy: 'Remote',
+        timing: isIntern ? 'Internship' : 'Full Time',
+        location: locStr,
         citySlug: 'remote',
+        citySlugs: ['remote'],
         salary,
-        skills: (item.categories || []).slice(0, 5),
+        openings: null,
+        skills: extractWholeWordSkills(item.categories || [], title, 6),
         platform: 'Himalayas',
         applyUrl,
         shareUrl: `/job/him-${hash}`,
         postedAt: new Date(pubMs).toISOString(),
-        expiresAt: item.expiryDate ? new Date(item.expiryDate * 1000).toISOString() : new Date(pubMs + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        deadline,
+        expiresAt: deadline,
+        indiaEligible: indiaEligible ?? null,
+        remoteIndiaEligible,
         contentHash: hash
-      });
+      };
+
+      const { valid } = validateJob(job);
+      if (!valid) continue;
+      jobs.push(job);
       count++;
     }
     markRan('Himalayas');
     console.log(`   [Himalayas] Window=${windowMs / 3600000}h -> ${count} fresh roles`);
   } catch (err) {
+    failedSources++;
     console.warn('[Himalayas] Scraper notice:', err.message);
   }
 
   // 3. Working Nomads (Public JSON API)
   try {
     const windowMs = getWindowMs('WorkingNomads');
-    const raw = await fetchUrl('https://www.workingnomads.com/api/exposed_jobs/');
-    const items = JSON.parse(raw);
+    const res = await fetchWithRetry('https://www.workingnomads.com/api/exposed_jobs/', { timeoutMs: 15000, retries: 2 });
+    if (!res.ok) throw new Error(`HTTP ${res.status} (${res.errorReason})`);
+
+    const items = JSON.parse(res.text);
     let count = 0;
 
     if (Array.isArray(items)) {
@@ -244,18 +276,25 @@ export async function scrapeRemoteBoards() {
         if (isNaN(pubMs) || (now - pubMs) > windowMs || pubMs > now + 60 * 60 * 1000) continue;
 
         const title = (item.title || '').trim();
-        const company = (item.company_name || '').trim();
+        const company = (item.company_name || '').trim() || null;
         const applyUrl = item.url;
-        if (!title || !company || !applyUrl) continue;
+        if (!title || !applyUrl) continue;
 
-        const cls = classifyRemoteRole(title, `${item.category_name || ''} ${item.tags || ''}`);
+        const loc = (item.location || '').trim() || null;
+        const { indiaEligible, remoteIndiaEligible } = resolveIndiaEligibility({
+          location: loc || '',
+          isRemote: true
+        });
+        if (indiaEligible === false) continue;
+
+        const rawTags = typeof item.tags === 'string' ? item.tags.split(',').map(s => s.trim()).filter(Boolean) : [];
+        const cls = classifyDomainJob(title, item.category_name || '', rawTags);
         if (!cls) continue;
 
-        const isIntern = /\bintern(ship)?\b/i.test(title);
-        const hash = crypto.createHash('md5').update(`wn-${company}-${title}`).digest('hex').slice(0, 12);
-        const skills = typeof item.tags === 'string' ? item.tags.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5) : [];
+        const isIntern = /\b(intern|internship)\b/i.test(title);
+        const hash = crypto.createHash('md5').update(`wn-${applyUrl}`).digest('hex').slice(0, 12);
 
-        jobs.push({
+        const job = {
           id: `wn-${hash}`,
           title,
           company,
@@ -263,28 +302,42 @@ export async function scrapeRemoteBoards() {
           subCategory: cls.subCategory,
           jobType: isIntern ? 'INTERNSHIP' : 'FULL_TIME',
           experienceLevel: isIntern ? 'FRESHER' : null,
-          experienceLabel: isIntern ? 'Fresher / Intern' : null,
+          experienceLabel: isIntern ? 'Internship' : null,
+          roleLevel: isIntern ? 'Intern' : null,
           workplaceType: 'REMOTE',
-          location: item.location || 'Remote, Worldwide',
+          workplacePolicy: 'Remote',
+          timing: isIntern ? 'Internship' : 'Full Time',
+          location: loc,
           citySlug: 'remote',
-          salary: { label: null, minInr: null, maxInr: null },
-          skills,
+          citySlugs: ['remote'],
+          salary: null,
+          openings: null,
+          skills: extractWholeWordSkills(rawTags, title, 6),
           platform: 'WorkingNomads',
           applyUrl,
           shareUrl: `/job/wn-${hash}`,
           postedAt: new Date(pubMs).toISOString(),
-          expiresAt: new Date(pubMs + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          deadline: null,
+          expiresAt: null,
+          indiaEligible: indiaEligible ?? null,
+          remoteIndiaEligible,
           contentHash: hash
-        });
+        };
+
+        const { valid } = validateJob(job);
+        if (!valid) continue;
+        jobs.push(job);
         count++;
       }
     }
     markRan('WorkingNomads');
     console.log(`   [WorkingNomads] Window=${windowMs / 3600000}h -> ${count} fresh roles`);
   } catch (err) {
+    failedSources++;
     console.warn('[WorkingNomads] Scraper notice:', err.message);
   }
 
   await saveWindows(windows);
-  return jobs;
+  const status = failedSources === 3 ? 'error' : (failedSources > 0 ? 'partial' : 'ok');
+  return { jobs, status };
 }
