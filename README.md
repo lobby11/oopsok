@@ -1,4 +1,4 @@
-# ROON — Multi-Platform Job Discovery Engine
+# OOPSOK — Multi-Platform Job Discovery Engine
 > **One platform. Multiple job sources. All opportunities organized in one place. Direct application links.**
 > Inspired by the speed, simplicity, and Neo-Brutalist design principles of [Brabble.ai](https://brabble.ai/).
 
